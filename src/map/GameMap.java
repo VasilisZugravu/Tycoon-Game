@@ -23,17 +23,77 @@ public class GameMap {
         placeCity(37, 10, 3, 3);
         placeCity(23, 37, 3, 3);
 
-        // Place 4 specific industries (2x2 each) at less "aligned" positions
+        // Place 4 specific industries (2x2 each)
         placeIndustry(4, 18, 2, 2, IndustryType.IRON_MINE);
         placeIndustry(45, 32, 2, 2, IndustryType.STEEL_MILL);
         placeIndustry(8, 42, 2, 2, IndustryType.LUMBER_CAMP);
         placeIndustry(40, 7, 2, 2, IndustryType.PAPER_MILL);
 
-        // Add extra industries in each corner (not connected to roads)
+        // Add extra industries in each corner for road connection variety
         addCornerIndustries();
 
         // Connect only the primary cities and initial industries with roads
         connectWithRoads();
+
+        // Spread forests across the map using stratified zone sampling
+        placeForests();
+    }
+
+    /**
+     * Stratified grid forest placement.
+     *
+     * The map is divided into (width/zoneSize) x (height/zoneSize) equal zones.
+     * Each zone gets at most one forest seed at a random position inside it, so
+     * forests are guaranteed to be evenly spread — no bare half of the map.
+     *
+     * Cluster shape: for every tile within radius r of the seed the placement
+     * probability follows a linear falloff:
+     *
+     *   P = 1 - (distance / radius)
+     *
+     * Tiles near the centre are almost always forest; tiles at the rim are rare,
+     * producing natural-looking rounded clusters.
+     */
+    private void placeForests() {
+        Random rand = new Random();
+
+        final int zoneSize  = 10;   // divides 50x50 into a 5x5 grid of zones
+        final int minRadius = 2;
+        final int maxRadius = 4;
+        final double density = 0.65; // probability that a zone spawns a forest
+
+        int zonesX = width  / zoneSize; // 5
+        int zonesY = height / zoneSize; // 5
+
+        for (int zi = 0; zi < zonesX; zi++) {
+            for (int zj = 0; zj < zonesY; zj++) {
+
+                // 65 % of zones get a forest — the other 35 % stay open
+                if (rand.nextDouble() > density) continue;
+
+                // Random seed position inside this zone
+                int seedX = zi * zoneSize + rand.nextInt(zoneSize);
+                int seedY = zj * zoneSize + rand.nextInt(zoneSize);
+
+                // Cluster radius varies so forests are not all the same size
+                int radius = minRadius + rand.nextInt(maxRadius - minRadius + 1);
+
+                for (int x = seedX - radius; x <= seedX + radius; x++) {
+                    for (int y = seedY - radius; y <= seedY + radius; y++) {
+                        if (x < 0 || x >= width || y < 0 || y >= height) continue;
+                        if (grid[x][y].getType() != TileType.EMPTY) continue;
+
+                        // P = 1 - (d / radius)  →  centre always forest, edge rarely
+                        double d    = Math.sqrt((x - seedX) * (x - seedX)
+                                              + (y - seedY) * (y - seedY));
+                        double prob = 1.0 - (d / radius);
+                        if (rand.nextDouble() < prob) {
+                            grid[x][y].setType(TileType.FOREST);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private void addCornerIndustries() {
@@ -62,12 +122,12 @@ public class GameMap {
         int[] iLumber = {9, 43};
         int[] iPaper = {41, 8};
 
-        // 1. Connect cities in a main loop (The backbone)
+        // 1. Connect cities 
         drawRoad(c1[0], c1[1], c2[0], c2[1]); // North road
         drawRoad(c2[0], c2[1], c3[0], c3[1]); // East road
         drawRoad(c3[0], c3[1], c1[0], c1[1]); // West road
 
-        // 2. Connect industries to the nearest city or road segment
+        // 2. Connect industries to the nearest city or road 
         drawRoad(iIron[0], iIron[1], c1[0], c1[1]);   // Iron Mine to City 1
         drawRoad(iSteel[0], iSteel[1], c2[0], c2[1]); // Steel Mill to City 2
         drawRoad(iLumber[0], iLumber[1], c3[0], c3[1]); // Lumber Camp to City 3
@@ -78,7 +138,7 @@ public class GameMap {
         int currX = x1;
         int currY = y1;
 
-        // Standard L-shaped road: Move horizontally then vertically
+        
         while (currX != x2) {
             placeRoadIfEmpty(currX, currY);
             currX += (x2 > currX) ? 1 : -1;
@@ -109,7 +169,7 @@ public class GameMap {
             return BuildResult.ERROR_ALREADY_ROAD;
         }
 
-        // Road construction on forest is allowed but would cost more (logic handled outside for now)
+        // Road construction on forest is allowed but would cost more 
         tile.setType(TileType.ROAD);
         return BuildResult.SUCCESS;
     }
