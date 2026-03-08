@@ -2,20 +2,24 @@ import java.util.Scanner;
 import map.GameMap;
 import engine.GameEngine;
 import engine.GameSpeed;
-// import ui.StatusWindow;
+//import ui.StatusWindow;
 
 public class Main {
     public static void main(String[] args) {
+
         System.out.println("Mini Transport Tycoon");
         System.out.println("Commands: normal | fast | veryfast | pause | quit");
-
-       /*   System.out.println("Map colours:");
+        /*
+        System.out.println("=============================");
+        System.out.println("Map colours:");
         System.out.println("  Tan   = Empty");
         System.out.println("  Gray  = Road");
         System.out.println("  Blue  = City");
         System.out.println("  Red   = Industry");
-        System.out.println("  Green = Forest"); */
+        System.out.println("  Green = Forest");
+        System.out.println("=============================");
         System.out.println();
+        */
 
         GameMap map = new GameMap();
         // StatusWindow statusWindow = new StatusWindow(map);
