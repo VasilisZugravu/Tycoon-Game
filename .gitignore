@@ -1,0 +1,6 @@
+src/ui/
+*.class
+bin/
+.project
+.classpath
+.settings/
