@@ -1,4 +1,4 @@
-package engine;
+package com.group12.miata.engine;
 
 public enum GameSpeed {
     PAUSE(0),       

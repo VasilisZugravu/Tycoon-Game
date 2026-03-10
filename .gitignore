@@ -1,3 +1,16 @@
+# Maven build output - for future use
+target/
+
+.idea/
+*.iml
+*.iws
+*.ipr
+
+*.log
+*.jar
+*.env
+Thumbs.db
+
 src/ui/
 *.class
 bin/

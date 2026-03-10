@@ -1,7 +1,9 @@
+package com.group12.miata;
+
 import java.util.Scanner;
-import map.GameMap;
-import engine.GameEngine;
-import engine.GameSpeed;
+import com.group12.miata.map.GameMap;
+import com.group12.miata.engine.GameEngine;
+import com.group12.miata.engine.GameSpeed;
 //import ui.StatusWindow;
 
 public class Main {

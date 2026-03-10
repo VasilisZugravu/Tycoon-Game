@@ -1,4 +1,4 @@
-package map;
+package com.group12.miata.map;
 
 import java.util.Random;
 

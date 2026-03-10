@@ -1,7 +1,7 @@
-package engine;
+package com.group12.miata.engine;
 
-import map.GameMap;
-import map.TileType;
+import com.group12.miata.map.GameMap;
+import com.group12.miata.map.TileType;
 // import ui.StatusWindow;
 
 public class GameEngine implements Runnable {

@@ -1,4 +1,4 @@
-package map;
+package com.group12.miata.map;
 
 public class Tile {
     private final int x;
