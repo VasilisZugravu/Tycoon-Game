@@ -191,5 +191,17 @@ public class GameMap {
         }
     }
 
-    public Tile getTile(int x, int y) { return grid[x][y]; }
+    public Tile getTile(int x, int y) {
+        return grid[x][y];
+    }
+
+    public int getWidth() {
+        return width;
+    }
+
+    public int getHeight() {
+        return height;
+    }
 }
+
+
