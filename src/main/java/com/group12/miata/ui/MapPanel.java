@@ -1,10 +1,14 @@
 package com.group12.miata.ui;
 
 import javax.swing.JPanel;
+import javax.swing.Timer;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 
+import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
 
@@ -15,11 +19,26 @@ public class MapPanel extends JPanel {
 
     public MapPanel(GameMap map) {
         this.map = map;
+
         setPreferredSize(new Dimension(
                 map.getWidth() * tileSize,
                 map.getHeight() * tileSize
         ));
 
+        new Timer(100, e -> repaint()).start();
+
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int x = e.getX() / tileSize;
+                int y = e.getY() / tileSize;
+
+                BuildResult result = map.tryBuildRoad(x, y);
+                System.out.println("Build at (" + x + "," + y + "): " + result);
+
+                repaint();
+            }
+        });
     }
 
     @Override
