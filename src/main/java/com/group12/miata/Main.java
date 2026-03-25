@@ -5,16 +5,22 @@ import java.util.Scanner;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
+import com.group12.miata.engine.TrafficLightManager;
+import com.group12.miata.logic.economy.EconManager;
 import com.group12.miata.ui.MainWindow;
 
 public class Main {
     public static void main(String[] args) {
 
         System.out.println("Mini Transport Tycoon");
-        System.out.println("Commands: normal | fast | veryfast | pause | quit");
+        System.out.println("Commands: normal | fast | veryfast | pause | payforest yes | payforest no | quit");
 
         GameMap map = new GameMap();
         GameEngine engine = new GameEngine(map);
+        EconManager economy = new EconManager(10_000);
+        engine.setEconomy(economy);
+        TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);
+        engine.setTrafficLightManager(trafficLightManager);
 
         Thread engineThread = new Thread(engine);
         engineThread.start();
@@ -43,8 +49,14 @@ public class Main {
                     System.out.println("Game stopped. Goodbye!");
                     scanner.close();
                     return;
+                case "payforest yes":
+                    System.out.println("Forest payment decision: " + engine.respondToForestRoadPayment(true));
+                    break;
+                case "payforest no":
+                    System.out.println("Forest payment decision: " + engine.respondToForestRoadPayment(false));
+                    break;
                 default:
-                    System.out.println("Unknown command. Try: normal | fast | veryfast | pause | quit");
+                    System.out.println("Unknown command. Try: normal | fast | veryfast | pause | payforest yes | payforest no | quit");
             }
         }
     }

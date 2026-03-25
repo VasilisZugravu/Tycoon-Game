@@ -157,7 +157,7 @@ public class GameMap {
     }
 
     public BuildResult tryBuildRoad(int x, int y) {
-        if (x < 0 || x >= width || y < 0 || y >= height) return BuildResult.ERROR_ALREADY_ROAD;
+        if (x < 0 || x >= width || y < 0 || y >= height) return BuildResult.ERROR_OUT_OF_BOUNDS;
 
         Tile tile = grid[x][y];
 
@@ -169,7 +169,22 @@ public class GameMap {
             return BuildResult.ERROR_ALREADY_ROAD;
         }
 
-        // Road construction on forest is allowed but would cost more 
+        if (tile.getType() == TileType.FOREST) {
+            return BuildResult.ERROR_FOREST_REQUIRES_EXTRA_PAYMENT;
+        }
+
+        tile.setType(TileType.ROAD);
+        return BuildResult.SUCCESS;
+    }
+
+    public BuildResult forceBuildRoadOnForest(int x, int y) {
+        if (x < 0 || x >= width || y < 0 || y >= height) return BuildResult.ERROR_OUT_OF_BOUNDS;
+
+        Tile tile = grid[x][y];
+        if (tile.getType() != TileType.FOREST) {
+            return BuildResult.CANCELLED;
+        }
+
         tile.setType(TileType.ROAD);
         return BuildResult.SUCCESS;
     }
@@ -193,6 +208,28 @@ public class GameMap {
 
     public Tile getTile(int x, int y) {
         return grid[x][y];
+    }
+
+    public boolean isInBounds(int x, int y) {
+        return x >= 0 && x < width && y >= 0 && y < height;
+    }
+
+    public boolean isRoad(int x, int y) {
+        return isInBounds(x, y) && grid[x][y].getType() == TileType.ROAD;
+    }
+
+    public boolean isCrossroad(int x, int y) {
+        if (!isRoad(x, y)) {
+            return false;
+        }
+
+        int roadNeighbors = 0;
+        if (isRoad(x - 1, y)) roadNeighbors++;
+        if (isRoad(x + 1, y)) roadNeighbors++;
+        if (isRoad(x, y - 1)) roadNeighbors++;
+        if (isRoad(x, y + 1)) roadNeighbors++;
+
+        return roadNeighbors >= 3;
     }
 
     public int getWidth() {

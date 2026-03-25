@@ -1,0 +1,11 @@
+package com.group12.miata.engine;
+
+public enum TrafficLightBuildResult {
+    SUCCESS,
+    ERROR_OUT_OF_BOUNDS,
+    ERROR_NOT_ON_CROSSROAD,
+    ERROR_ALREADY_HAS_TRAFFIC_LIGHT,
+    ERROR_INVALID_PHASE_DURATION,
+    ERROR_NOT_ENOUGH_MONEY,
+    ERROR_NOT_FOUND
+}
