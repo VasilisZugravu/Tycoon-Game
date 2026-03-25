@@ -4,6 +4,8 @@ import com.group12.miata.logic.economy.Econ;
 import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 // import ui.StatusWindow;
 
 public class GameEngine implements Runnable {
@@ -16,6 +18,7 @@ public class GameEngine implements Runnable {
     private Integer pendingForestX;
     private Integer pendingForestY;
     private int tickCount = 0;
+    private final List<Tickable> tickables = new CopyOnWriteArrayList<>();
     // private final StatusWindow statusWindow;
 
     public GameEngine(GameMap map/*, StatusWindow statusWindow*/) {
@@ -37,7 +40,28 @@ public class GameEngine implements Runnable {
     }
 
     public void setTrafficLightManager(TrafficLightManager trafficLightManager) {
+        if (this.trafficLightManager != null) {
+            unregisterTickable(this.trafficLightManager);
+        }
+
         this.trafficLightManager = trafficLightManager;
+
+        if (this.trafficLightManager != null) {
+            registerTickable(this.trafficLightManager);
+        }
+    }
+
+    public void registerTickable(Tickable tickable) {
+        if (tickable == null) {
+            return;
+        }
+
+        tickable.setNextTick(tickCount);
+        tickables.add(tickable);
+    }
+
+    public void unregisterTickable(Tickable tickable) {
+        tickables.remove(tickable);
     }
 
     public int getForestRoadExtraCost() {
@@ -102,8 +126,13 @@ public class GameEngine implements Runnable {
 
     private void tick() {
         tickCount++;
-        if (trafficLightManager != null) {
-            trafficLightManager.tickAll();
+
+        TickContext context = new TickContext(tickCount, currentSpeed);
+        for (Tickable tickable : tickables) {
+            if (tickable.isDue(tickCount)) {
+                tickable.onTick(context);
+                tickable.scheduleNext(tickCount);
+            }
         }
         // statusWindow.update(tickCount, currentSpeed);
     }

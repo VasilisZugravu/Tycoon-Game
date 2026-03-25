@@ -8,11 +8,12 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-public class TrafficLightManager {
+public class TrafficLightManager implements Tickable {
     private final GameMap map;
     private final Econ economy;
     private final int trafficLightPrice;
     private final Map<String, TrafficLight> trafficLights = new HashMap<>();
+    private long nextTick = 0L;
 
     public TrafficLightManager(GameMap map, Econ economy, int trafficLightPrice) {
         this.map = map;
@@ -72,6 +73,21 @@ public class TrafficLightManager {
         for (TrafficLight light : trafficLights.values()) {
             light.tick();
         }
+    }
+
+    @Override
+    public void onTick(TickContext context) {
+        tickAll();
+    }
+
+    @Override
+    public long getNextTick() {
+        return nextTick;
+    }
+
+    @Override
+    public void setNextTick(long nextTick) {
+        this.nextTick = Math.max(0L, nextTick);
     }
 
     private String key(int x, int y) {
