@@ -33,7 +33,7 @@ public class MainWindow extends JFrame {
 
         add(topPanel, BorderLayout.NORTH);
 
-        MapPanel mapPanel = new MapPanel(this.map);
+        MapPanel mapPanel = new MapPanel(this.map, this.engine);
         add(mapPanel, BorderLayout.CENTER);
 
         JPanel buttonPanel = new JPanel();

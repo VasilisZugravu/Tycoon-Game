@@ -11,14 +11,17 @@ import java.awt.event.MouseEvent;
 import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
+import com.group12.miata.engine.GameEngine;
 
 public class MapPanel extends JPanel {
 
     private final GameMap map;
+    private final GameEngine engine;
     private final int tileSize = 12;
 
-    public MapPanel(GameMap map) {
+    public MapPanel(GameMap map, GameEngine engine) {
         this.map = map;
+        this.engine = engine;
 
         setPreferredSize(new Dimension(
                 map.getWidth() * tileSize,
@@ -33,8 +36,8 @@ public class MapPanel extends JPanel {
                 int x = e.getX() / tileSize;
                 int y = e.getY() / tileSize;
 
-                BuildResult result = map.tryBuildRoad(x, y);
-                System.out.println("Build at (" + x + "," + y + "): " + result);
+                BuildResult result = engine.tryBuildRoad(x, y);
+                System.out.println("Road build at (" + x + "," + y + "): " + result);
 
                 repaint();
             }
