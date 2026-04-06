@@ -112,16 +112,21 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
 
 
     // Informational functions
+    @Override
     public int getId() {
         return id;
     }
+    @Override
     public Lane getCurrentPosition() {
         return this.currentLane;
     }
+    @Override
     public Direction getDirection() {
         return this.currentLane.direction; // For ease of use in the UI
     }
+    @Override
     public VehicleState getState() {
         return state;
     }
+
 }
