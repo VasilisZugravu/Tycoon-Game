@@ -25,10 +25,12 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
 
     protected GameMap gameMap;
     protected TrafficController trafficController;
+    protected Pathfinder pathFinder;
 
     public BaseVehicle(long initialWear, GameMap gameMap, TrafficController trafficController, Pathfinder pathFinder) {
         this.gameMap = gameMap;
         this.trafficController = trafficController;
+        this.pathFinder = pathFinder;
         this.state = VehicleState.IDLE;
         this.age = 0;
         this.wear = initialWear;
@@ -68,11 +70,11 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
 
         if (route.isEmpty()) {
             stopSequence.poll();
-            //pathFinder(currentLane, stopSequence.peek());
+            pathFinder.findPath(currentLane, stopSequence.peek());
             return false; // Reached a stop, will be implemented later...
         }
        else if (this.state == VehicleState.BLOCKED) { // e.g. User deleted road in front of the car
-            //pathFinder(currentLane, stopSequence.peek());
+            pathFinder.findPath(currentLane, stopSequence.peek());
             return false;
         }
        // TODO: Add junction/traffic light logic
