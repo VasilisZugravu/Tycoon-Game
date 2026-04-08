@@ -26,7 +26,7 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
     protected GameMap gameMap;
     protected TrafficController trafficController;
 
-    public BaseVehicle(long initialWear, GameMap gameMap, TrafficController trafficController) {
+    public BaseVehicle(long initialWear, GameMap gameMap, TrafficController trafficController, Pathfinder pathFinder) {
         this.gameMap = gameMap;
         this.trafficController = trafficController;
         this.state = VehicleState.IDLE;
@@ -68,18 +68,18 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
 
         if (route.isEmpty()) {
             stopSequence.poll();
-            pathFinder(currentLane, stopSequence.peek());
+            //pathFinder(currentLane, stopSequence.peek());
             return false; // Reached a stop, will be implemented later...
         }
        else if (this.state == VehicleState.BLOCKED) { // e.g. User deleted road in front of the car
-            pathFinder(currentLane, stopSequence.peek());
+            //pathFinder(currentLane, stopSequence.peek());
             return false;
         }
        // TODO: Add junction/traffic light logic
 
         Lane nextLane = route.peek();
 
-        if (!gameMap.isRoad(nextLane.x, nextLane.y)) {
+        if (!gameMap.isRoad(nextLane.x(), nextLane.y())) {
             this.state = VehicleState.BLOCKED;
             return false; // Road is blocked, will try to find a new route on the next tick
         }
@@ -104,13 +104,6 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
     }
 
 
-    private void pathFinder(Lane Startlane, Lane Endlane) {
-        // TODO: A* Manhattan distance. Also check wear and if > then reroute service
-        route.add(Startlane);
-        route.add(Endlane);
-    }
-
-
     // Informational functions
     @Override
     public int getId() {
@@ -122,7 +115,7 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
     }
     @Override
     public Direction getDirection() {
-        return this.currentLane.direction; // For ease of use in the UI
+        return this.currentLane.direction(); // For ease of use in the UI
     }
     @Override
     public VehicleState getState() {
