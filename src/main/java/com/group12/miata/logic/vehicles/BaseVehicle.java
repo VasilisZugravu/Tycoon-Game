@@ -77,13 +77,20 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
             pathFinder.findPath(currentLane, stopSequence.peek());
             return false;
         }
-       // TODO: Add junction/traffic light logic
 
         Lane nextLane = route.peek();
 
-        if (!gameMap.isRoad(nextLane.x(), nextLane.y())) {
+        if (!gameMap.isRoad(nextLane.x(), nextLane.y()) || !gameMap.isCrossroad(nextLane.x(), nextLane.y())) {
             this.state = VehicleState.BLOCKED;
             return false; // Road is blocked, will try to find a new route on the next tick
+        }
+
+        if (gameMap.isCrossroad(nextLane.x(), nextLane.y())) {
+            boolean permission = trafficController.enterIntersection(this, nextLane);
+            if (!permission) {
+                this.state = VehicleState.WAIT;
+                return false;
+            }
         }
 
         Vehicle vehInFront = trafficController.getVehicle(nextLane);
@@ -100,6 +107,7 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
 
 
     private void actuallyMove(Lane nextLane) {
+        this.state = VehicleState.ENROUTE;
         trafficController.updatePosition(this.currentLane, nextLane, this);
         this.currentLane = nextLane;
         this.wear--;
