@@ -1,4 +1,10 @@
 package com.group12.miata.logic.vehicles;
 
-public class Bus implements Vehicle {
+import com.group12.miata.map.GameMap;
+
+public class Bus extends BaseVehicle {
+    public Bus(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder) {
+        super(specs, map, trafficController, pathFinder);
+    }
+
 }

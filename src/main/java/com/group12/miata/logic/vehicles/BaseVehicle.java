@@ -8,11 +8,13 @@ import java.util.Queue;
 
 
 public abstract class BaseVehicle implements Vehicle,  Tickable {
-    protected long age;
-    protected long wear;
+    private long age, wear;
+    private final long maxWear;
+    private final int id, capacity;
+    protected final VehicleType type;
 
     protected VehicleState state;
-    protected VehicleType type;
+    protected final VehicleSpecs specs;
     protected Lane currentLane;
 
     protected Queue<Lane> route; // Route to next stop
@@ -21,20 +23,23 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
     private long nextTick;
     private long lastRun = -1; // Start from -1 so it definitely runs the first time
     private static int idCounter = 1;
-    private final int id;
 
     protected GameMap gameMap;
     protected TrafficController trafficController;
     protected Pathfinder pathFinder;
 
-    public BaseVehicle(long initialWear, GameMap gameMap, TrafficController trafficController, Pathfinder pathFinder) {
+    protected BaseVehicle(VehicleSpecs specs, GameMap gameMap, TrafficController trafficController, Pathfinder pathFinder) {
         this.gameMap = gameMap;
         this.trafficController = trafficController;
         this.pathFinder = pathFinder;
         this.state = VehicleState.IDLE;
         this.age = 0;
-        this.wear = initialWear;
         this.id = idCounter++;
+
+        this.specs = specs;
+        this.type = specs.type();
+        this.capacity = specs.capacity();
+        this.maxWear = specs.maxWear();
     }
 
     @Override
@@ -69,9 +74,13 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         this.lastRun = currentTick;
 
         if (route.isEmpty()) {
-            stopSequence.poll();
-            pathFinder.findPath(currentLane, stopSequence.peek());
-            return false; // Reached a stop, will be implemented later...
+            Lane reachedStop = stopSequence.poll();
+
+            if (reachedStop != null) {
+                stopSequence.add(reachedStop); // Circular stops
+                pathFinder.findPath(currentLane, stopSequence.peek());
+            }
+            return false;
         }
        else if (this.state == VehicleState.BLOCKED) { // e.g. User deleted road in front of the car
             pathFinder.findPath(currentLane, stopSequence.peek());
@@ -113,23 +122,30 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         this.wear--;
     }
 
+    @Override
+    public void assignRoute(Queue<Lane> stops) {
+
+    }
 
     // Informational functions
     @Override
-    public int getId() {
-        return id;
-    }
-    @Override
-    public Lane getCurrentPosition() {
-        return this.currentLane;
-    }
-    @Override
-    public Direction getDirection() {
-        return this.currentLane.direction(); // For ease of use in the UI
-    }
-    @Override
-    public VehicleState getState() {
-        return state;
-    }
+    public int getId() { return id; }
 
+    @Override
+    public Lane getCurrentPosition() { return this.currentLane; }
+
+    @Override
+    public Direction getDirection() { return this.currentLane.direction(); }
+
+    @Override
+    public VehicleState getState() { return state; }
+
+    @Override
+    public String getModel() { return specs.model(); }
+
+    @Override
+    public int getCapacity() { return capacity; }
+
+    @Override
+    public VehicleType getType() { return type; }
 }
