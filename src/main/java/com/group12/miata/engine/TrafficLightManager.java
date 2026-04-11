@@ -8,7 +8,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-public class TrafficLightManager implements Tickable {
+public class TrafficLightManager implements Tickable, VehicleTrafficControl {
     private final GameMap map;
     private final Econ economy;
     private final int trafficLightPrice;
@@ -65,6 +65,10 @@ public class TrafficLightManager implements Tickable {
         return trafficLights.get(key(x, y));
     }
 
+    public boolean hasTrafficLight(int x, int y) {
+        return trafficLights.containsKey(key(x, y));
+    }
+
     public Collection<TrafficLight> getAllTrafficLights() {
         return Collections.unmodifiableCollection(trafficLights.values());
     }
@@ -88,6 +92,14 @@ public class TrafficLightManager implements Tickable {
     @Override
     public void setNextTick(long nextTick) {
         this.nextTick = Math.max(0L, nextTick);
+    }
+
+    public boolean canVehicleProceed(int x, int y, Direction from, Direction to) {
+        TrafficLight light = getTrafficLight(x, y);
+        if (light == null) {
+            return true;
+        }
+        return light.canProceed(from, to);
     }
 
     private String key(int x, int y) {
