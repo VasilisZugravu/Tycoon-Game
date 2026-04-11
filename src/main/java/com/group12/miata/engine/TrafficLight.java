@@ -48,6 +48,24 @@ public class TrafficLight {
         this.ticksUntilSwitch = phaseDurationTicks;
     }
 
+    public boolean canProceed(Direction from, Direction to) {
+        if (currentPhase == TrafficLightPhase.NS_GREEN) {
+            if (from == Direction.NORTH) {
+                return to == Direction.NORTH || to == Direction.EAST || to == Direction.WEST;
+            } else if (from == Direction.SOUTH) {
+                return false;
+            }
+            return false;
+        } else {
+            if (from == Direction.EAST) {
+                return to == Direction.EAST || to == Direction.NORTH || to == Direction.SOUTH;
+            } else if (from == Direction.WEST) {
+                return false;
+            }
+            return false;
+        }
+    }
+
     public void tick() {
         ticksUntilSwitch--;
         if (ticksUntilSwitch <= 0) {
