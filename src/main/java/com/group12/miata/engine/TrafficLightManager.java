@@ -69,6 +69,25 @@ public class TrafficLightManager implements Tickable, VehicleTrafficControl {
         return trafficLights.containsKey(key(x, y));
     }
 
+    public int getDirectionTrafficLightState(int x, int y, Direction direction) {
+        TrafficLight light = getTrafficLight(x, y);
+        TrafficLightPhase phase = light.getCurrentPhase();
+        
+        if (phase == TrafficLightPhase.NS_GREEN) {
+            if (direction == Direction.NORTH || direction == Direction.SOUTH) {
+                return 1;  // Green
+            } else {
+                return 0;  // Red
+            }
+        } else {  // EW_GREEN
+            if (direction == Direction.EAST || direction == Direction.WEST) {
+                return 1;  // Green
+            } else {
+                return 0;  // Red
+            }
+        }
+    }
+
     public Collection<TrafficLight> getAllTrafficLights() {
         return Collections.unmodifiableCollection(trafficLights.values());
     }
