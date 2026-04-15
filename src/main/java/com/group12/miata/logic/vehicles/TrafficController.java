@@ -1,5 +1,8 @@
 package com.group12.miata.logic.vehicles;
 
+import com.group12.miata.engine.Direction;
+import com.group12.miata.engine.VehicleTrafficControl; // Traffic lights
+
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.HashMap;
@@ -7,8 +10,10 @@ import java.util.List;
 
 public class TrafficController {
     private final Map<Lane, Vehicle> laneMap = new HashMap<>();
+    private VehicleTrafficControl trafficLights;
 
-    protected TrafficController(/*GameMap map*/) {
+    public TrafficController(VehicleTrafficControl trafficLights) {
+        this.trafficLights = trafficLights;
     }
 
     // Functions on the Hashmap
@@ -34,6 +39,11 @@ public class TrafficController {
         int x = intersection.x();
         int y = intersection.y();
 
+        if (trafficLights != null && trafficLights.hasTrafficLight(x, y)) {
+            int state = trafficLights.getDirectionTrafficLightState(x, y, vehicle.getDirection()); // Why not bool?? Inconsistency, probably should issue
+            return state == 1; // 1 green 0 red, so returning false if red to make vehicle WAIT
+        }
+
         //Vehicles waiting to enter the crossroad (intersection really)
         List<Vehicle> waitingVehs = new ArrayList<>();
 
@@ -52,7 +62,8 @@ public class TrafficController {
         if  (waitingVehs.size() <= 1) { return true; } // The only vehicle in the intersection
 
         // Right hand priority
-        Vehicle rightSide = switch (vehicle.getDirection()) {
+        Direction direction = vehicle.getDirection();
+        Vehicle rightSide = switch (direction) {
             case NORTH -> east;
             case SOUTH -> west;
             case EAST -> south;

@@ -1,6 +1,7 @@
 package com.group12.miata.logic.vehicles;
 
 import com.group12.miata.map.GameMap;
+import com.group12.miata.engine.Direction;
 
 import java.util.*;
 

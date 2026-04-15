@@ -3,6 +3,7 @@ package com.group12.miata.logic.vehicles;
 import com.group12.miata.engine.Tickable;
 import com.group12.miata.engine.TickContext;
 import com.group12.miata.map.GameMap;
+import com.group12.miata.engine.Direction;
 
 import java.util.Queue;
 
@@ -89,7 +90,7 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
 
         Lane nextLane = route.peek();
 
-        if (!gameMap.isRoad(nextLane.x(), nextLane.y()) || !gameMap.isCrossroad(nextLane.x(), nextLane.y())) {
+        if (!gameMap.isRoad(nextLane.x(), nextLane.y())) {
             this.state = VehicleState.BLOCKED;
             return false; // Road is blocked, will try to find a new route on the next tick
         }
