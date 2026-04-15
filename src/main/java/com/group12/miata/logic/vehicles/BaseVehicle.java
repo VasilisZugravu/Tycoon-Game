@@ -2,6 +2,7 @@ package com.group12.miata.logic.vehicles;
 
 import com.group12.miata.engine.Tickable;
 import com.group12.miata.engine.TickContext;
+import com.group12.miata.logic.transport.Stop;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.engine.Direction;
 
@@ -19,7 +20,8 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
     protected Lane currentLane;
 
     protected Queue<Lane> route; // Route to next stop
-    protected Queue<Lane> stopSequence; // The whole route as assigned by player
+    protected Queue<Stop> stopSequence; // The whole route as assigned by player
+    protected Queue<Stop> newSequence; // The vehicle will finish the current
 
     private long nextTick;
     private long lastRun = -1; // Start from -1 so it definitely runs the first time
@@ -75,30 +77,40 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         this.lastRun = currentTick;
 
         if (route.isEmpty()) {
-            Lane reachedStop = stopSequence.poll();
+            if (!stopSequence.isEmpty()) {
+                Stop reachedStop = stopSequence.poll();
 
-            if (reachedStop != null) {
-                stopSequence.add(reachedStop); // Circular stops
-                pathFinder.findPath(currentLane, stopSequence.peek());
+                if (newSequence.isEmpty()) {
+                    stopSequence.add(reachedStop); // Circular stops
+                    // DECODE pathFinder.findPath(currentLane, stopSequence.peek());
+                }
+                else if (!newSequence.isEmpty()) {
+                    // DECODE
+                }
+            }
+            else if (stopSequence.isEmpty() && !newSequence.isEmpty()) {
+                stopSequence.addAll(newSequence);
+                newSequence.clear();
+                // DECODE
             }
             return false;
         }
-       else if (this.state == VehicleState.BLOCKED) { // e.g. User deleted road in front of the car
-            pathFinder.findPath(currentLane, stopSequence.peek());
+        else if (state == VehicleState.BLOCKED) { // e.g. User deleted road in front of the car
+            // DECODE pathFinder.findPath(currentLane, stopSequence.peek());
             return false;
         }
 
         Lane nextLane = route.peek();
 
         if (!gameMap.isRoad(nextLane.x(), nextLane.y())) {
-            this.state = VehicleState.BLOCKED;
+            state = VehicleState.BLOCKED;
             return false; // Road is blocked, will try to find a new route on the next tick
         }
 
         if (gameMap.isCrossroad(nextLane.x(), nextLane.y())) {
             boolean permission = trafficController.enterIntersection(this, nextLane);
             if (!permission) {
-                this.state = VehicleState.WAIT;
+                state = VehicleState.WAIT;
                 return false;
             }
         }
@@ -117,15 +129,28 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
 
 
     private void actuallyMove(Lane nextLane) {
-        this.state = VehicleState.ENROUTE;
+        state = VehicleState.ENROUTE;
         trafficController.updatePosition(this.currentLane, nextLane, this);
-        this.currentLane = nextLane;
-        this.wear--;
+        currentLane = nextLane;
+        wear--;
+    }
+
+    private boolean decodeStop() {
+        // TODO: Decodes stop instances into the best possible route (north vs south/ east vs west lanes)
+        return false;
     }
 
     @Override
-    public void assignRoute(Queue<Lane> stops) {
-
+    public void assignRoute(Queue<Stop> stops, boolean force) {
+        if (force) {
+            newSequence.clear();
+            stopSequence.clear();
+            stopSequence.addAll(stops);
+        }
+        else{
+            newSequence.clear();
+            newSequence.addAll(stops);
+        }
     }
 
     // Informational functions
@@ -133,10 +158,10 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
     public int getId() { return id; }
 
     @Override
-    public Lane getCurrentPosition() { return this.currentLane; }
+    public Lane getCurrentPosition() { return currentLane; }
 
     @Override
-    public Direction getDirection() { return this.currentLane.direction(); }
+    public Direction getDirection() { return currentLane.direction(); }
 
     @Override
     public VehicleState getState() { return state; }
