@@ -30,9 +30,13 @@ public class TrafficController {
         laneMap.put(updated, vehicle);
     }
 
-    protected Vehicle getVehicle(Lane lane) {
+    public Vehicle getVehicle(Lane lane) {
         return laneMap.get(lane);
         // null means the lane is empty
+    }
+
+    public Map<Lane, Vehicle> getAllVehs() {
+        return Map.copyOf(laneMap);
     }
 
     protected boolean enterIntersection(Vehicle vehicle, Lane intersection) {

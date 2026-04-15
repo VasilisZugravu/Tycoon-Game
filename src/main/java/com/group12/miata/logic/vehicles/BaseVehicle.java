@@ -6,6 +6,9 @@ import com.group12.miata.logic.transport.Stop;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.engine.Direction;
 
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
 import java.util.Queue;
 
 
@@ -82,21 +85,19 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
 
                 if (newSequence.isEmpty()) {
                     stopSequence.add(reachedStop); // Circular stops
-                    // DECODE pathFinder.findPath(currentLane, stopSequence.peek());
                 }
-                else if (!newSequence.isEmpty()) {
-                    // DECODE
-                }
+
+                route = nextStop();
             }
             else if (stopSequence.isEmpty() && !newSequence.isEmpty()) {
                 stopSequence.addAll(newSequence);
                 newSequence.clear();
-                // DECODE
+                route = nextStop();
             }
             return false;
         }
         else if (state == VehicleState.BLOCKED) { // e.g. User deleted road in front of the car
-            // DECODE pathFinder.findPath(currentLane, stopSequence.peek());
+            route = nextStop();
             return false;
         }
 
@@ -135,14 +136,43 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         wear--;
     }
 
-    private boolean decodeStop() {
-        // TODO: Decodes stop instances into the best possible route (north vs south/ east vs west lanes)
-        return false;
+    private Queue<Lane> nextStop() {
+        List<Lane> validLanes = new ArrayList<>();
+        Queue<Lane> bestRoute = new LinkedList<>();
+        int shortestDistance = Integer.MAX_VALUE; // The first route will be considered the best at the start
+        Stop stop = stopSequence.peek();
+
+        // Finds orientation of a road tile (EW/NS) by looking at the neighbors.
+        // Can probably break this off onto another method by itself
+        boolean roadNorth = gameMap.isRoad(stop.x(), stop.y() - 1);
+        boolean roadSouth = gameMap.isRoad(stop.x(), stop.y() + 1);
+        boolean roadEast = gameMap.isRoad(stop.x() + 1, stop.y());
+        boolean roadWest = gameMap.isRoad(stop.x() - 1, stop.y());
+
+
+        if (roadNorth || roadSouth) {
+            validLanes.add(new Lane(stop.x(), stop.y(), Direction.NORTH));
+            validLanes.add(new Lane(stop.x(), stop.y(), Direction.SOUTH));
+        }
+        if (roadEast || roadWest) {
+            validLanes.add(new Lane(stop.x(), stop.y(), Direction.EAST));
+            validLanes.add(new Lane(stop.x(), stop.y(), Direction.WEST));
+        }
+
+        for (Lane l : validLanes) {
+            Queue<Lane> testRoute = pathFinder.findPath(currentLane, l);
+            if (!testRoute.isEmpty() && testRoute.size() < shortestDistance) {
+                shortestDistance = testRoute.size();
+                bestRoute = testRoute;
+            }
+        }
+
+        return bestRoute;
     }
 
     @Override
     public void assignRoute(Queue<Stop> stops, boolean force) {
-        if (force) {
+        if (force || stops.isEmpty()) {
             newSequence.clear();
             stopSequence.clear();
             stopSequence.addAll(stops);
