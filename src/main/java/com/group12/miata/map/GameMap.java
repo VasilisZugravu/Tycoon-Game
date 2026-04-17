@@ -2,7 +2,7 @@ package com.group12.miata.map;
 
 import java.util.Random;
 
-public class GameMap {
+public class GameMap implements TileTypeQueryService {
     private final int width = 50;
     private final int height = 50;
     private final Tile[][] grid;
@@ -238,6 +238,43 @@ public class GameMap {
 
     public int getHeight() {
         return height;
+    }
+
+    @Override
+    public AdjacentTileType[] getAdjacentTileTypes(int x, int y) {
+        AdjacentTileType[] adjacent = new AdjacentTileType[4];
+        adjacent[0] = classifyTile(x, y - 1);
+        adjacent[1] = classifyTile(x, y + 1);
+        adjacent[2] = classifyTile(x - 1, y);
+        adjacent[3] = classifyTile(x + 1, y);
+        return adjacent;
+    }
+
+    @Override
+    public boolean isValidStopPlacement(int x, int y) {
+        if (!isInBounds(x, y)) {
+            return false;
+        }
+        AdjacentTileType[] adjacent = getAdjacentTileTypes(x, y);
+        for (AdjacentTileType type : adjacent) {
+            if (type == AdjacentTileType.CITY || type == AdjacentTileType.FACILITY) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private AdjacentTileType classifyTile(int x, int y) {
+        if (!isInBounds(x, y)) {
+            return AdjacentTileType.NONE;
+        }
+        TileType type = grid[x][y].getType();
+        if (type == TileType.CITY) {
+            return AdjacentTileType.CITY;
+        } else if (type == TileType.INDUSTRY) {
+            return AdjacentTileType.FACILITY;
+        }
+        return AdjacentTileType.NONE;
     }
 }
 
