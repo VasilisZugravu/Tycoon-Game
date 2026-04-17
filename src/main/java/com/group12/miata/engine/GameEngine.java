@@ -1,9 +1,11 @@
 package com.group12.miata.engine;
 
 import com.group12.miata.logic.economy.Econ;
+import com.group12.miata.map.AdjacentTileType;
 import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
+import com.group12.miata.map.TileTypeQueryService;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 // import ui.StatusWindow;
@@ -123,6 +125,10 @@ public class GameEngine implements Runnable {
 
     public int getTickCount() { return tickCount; }
     public GameSpeed getSpeed() { return currentSpeed; }
+
+    public TileTypeQueryService getTileTypeQueryService() {
+        return map;
+    }
 
     private void tick() {
         tickCount++;
