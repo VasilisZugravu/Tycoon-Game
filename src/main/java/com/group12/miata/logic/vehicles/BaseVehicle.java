@@ -83,6 +83,9 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
             if (!stopSequence.isEmpty()) {
                 Stop reachedStop = stopSequence.poll();
 
+                state = VehicleState.AT_STOP;
+                onStop(reachedStop);
+
                 if (newSequence.isEmpty()) {
                     stopSequence.add(reachedStop); // Circular stops
                 }
@@ -144,19 +147,19 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
 
         // Finds orientation of a road tile (EW/NS) by looking at the neighbors.
         // Can probably break this off onto another method by itself
-        boolean roadNorth = gameMap.isRoad(stop.x(), stop.y() - 1);
-        boolean roadSouth = gameMap.isRoad(stop.x(), stop.y() + 1);
-        boolean roadEast = gameMap.isRoad(stop.x() + 1, stop.y());
-        boolean roadWest = gameMap.isRoad(stop.x() - 1, stop.y());
+        boolean roadNorth = gameMap.isRoad(stop.getX(), stop.getY() - 1);
+        boolean roadSouth = gameMap.isRoad(stop.getX(), stop.getY() + 1);
+        boolean roadEast = gameMap.isRoad(stop.getX() + 1, stop.getY());
+        boolean roadWest = gameMap.isRoad(stop.getX() - 1, stop.getY());
 
 
         if (roadNorth || roadSouth) {
-            validLanes.add(new Lane(stop.x(), stop.y(), Direction.NORTH));
-            validLanes.add(new Lane(stop.x(), stop.y(), Direction.SOUTH));
+            validLanes.add(new Lane(stop.getX(), stop.getY(), Direction.NORTH));
+            validLanes.add(new Lane(stop.getX(), stop.getY(), Direction.SOUTH));
         }
         if (roadEast || roadWest) {
-            validLanes.add(new Lane(stop.x(), stop.y(), Direction.EAST));
-            validLanes.add(new Lane(stop.x(), stop.y(), Direction.WEST));
+            validLanes.add(new Lane(stop.getX(), stop.getY(), Direction.EAST));
+            validLanes.add(new Lane(stop.getX(), stop.getY(), Direction.WEST));
         }
 
         for (Lane l : validLanes) {
@@ -182,6 +185,8 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
             newSequence.addAll(stops);
         }
     }
+
+    protected abstract void onStop(Stop stop);
 
     // Informational functions
     @Override
