@@ -1,14 +1,39 @@
 package com.group12.miata.ui;
 
-import javax.swing.*;
-import javax.swing.border.BevelBorder;
-import javax.swing.border.EmptyBorder;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Point;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.Timer;
+import javax.swing.border.BevelBorder;
+import javax.swing.border.EmptyBorder;
+
+import com.group12.miata.engine.GameEngine;
+import com.group12.miata.engine.TrafficLightManager;
+import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.map.GameMap;
 
 public class MainWindow extends JFrame {
     // Warm earthy tycoon palette — inspired by Transport Tycoon / OpenTTD
@@ -65,8 +90,9 @@ public class MainWindow extends JFrame {
 
     private UiMode currentMode = UiMode.INSPECT;
 
-    public MainWindow(GameUiController controller) {
-        this.controller = controller;
+    public MainWindow(GameEngine engine, GameMap map, EconManager economy,
+                      TrafficLightManager trafficLightManager) {
+        this.controller = new SwingGameUiController(engine, map, economy, trafficLightManager);
         this.objectiveGoal = new ConnectionGoal(
                 "Northport",
                 new Zone(20, 22, 10, 12),
@@ -295,6 +321,10 @@ public class MainWindow extends JFrame {
 
         pack();
         setLocationRelativeTo(null);
+    }
+
+    /** Called by Main after the engine thread is started. */
+    public void showWindow() {
         setVisible(true);
     }
 
