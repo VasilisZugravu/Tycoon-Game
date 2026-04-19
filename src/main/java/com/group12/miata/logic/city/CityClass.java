@@ -6,12 +6,12 @@ import com.group12.miata.logic.transport.FreightType;
 import java.util.HashMap;
 import java.util.Map;
 
-public class CityClass implements City{
+public class CityClass implements City {
     private final String cityName;
     private final Econ econ;
     private final Map<FreightType, Integer> prices;
 
-    public CityClass(String name, Econ econ, Map<FreightType, Integer> unitPrices) {
+    public CityClass(String name, Econ econ) {
         this.cityName = name;
         this.econ = econ;
         this.prices = defaultPrices();
