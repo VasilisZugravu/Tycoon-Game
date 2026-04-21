@@ -2,6 +2,7 @@ package com.group12.miata.logic.transport;
 
 import com.group12.miata.logic.city.City;
 import com.group12.miata.logic.industries.Industry;
+import com.group12.miata.map.GameMap;
 
 import java.util.*;
 
@@ -10,9 +11,17 @@ public class FreightStop extends StopClass {
     private City attachedCity;
 
 
-    public FreightStop(int x, int y) {
+    public FreightStop(int x, int y, GameMap map) {
         super(x, y, CargoType.FREIGHT);
-        // Logic to identify the type of facility to determine incoming/outgoing materials
+
+        Industry i = map.getIndustryAt(x, y);
+        City c = map.getCityAt(x, y);
+        if (i != null) {
+            attachedIndustry = i;
+        }
+        else if (c != null) {
+            attachedCity = c;
+        }
     }
 
     public Set<FreightType> getIncomingSupported() {

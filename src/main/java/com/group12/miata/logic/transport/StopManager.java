@@ -50,7 +50,7 @@ public class StopManager {
 
         if (!busStops.containsKey(coords) && !freightStops.containsKey(coords)) {
             if (type == CargoType.FREIGHT && map.isValidStopPlacement(x, y)) {
-                FreightStop newStop = new FreightStop(x, y);
+                FreightStop newStop = new FreightStop(x, y, map);
                 freightStops.put(new Coord(x, y), newStop);
                 return true; // Success
             }
