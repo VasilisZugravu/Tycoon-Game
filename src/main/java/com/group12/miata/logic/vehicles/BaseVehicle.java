@@ -13,8 +13,7 @@ import java.util.Queue;
 
 
 public abstract class BaseVehicle implements Vehicle,  Tickable {
-    private long age, wear;
-    private final long maxWear;
+    private long age, health;
     private final int id, capacity;
     protected final VehicleType type;
 
@@ -46,7 +45,7 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         this.specs = specs;
         this.type = specs.type();
         this.capacity = specs.capacity();
-        this.maxWear = specs.maxWear();
+        this.health = specs.maxWear();
     }
 
     @Override
@@ -154,7 +153,7 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         state = VehicleState.ENROUTE;
         trafficController.updatePosition(this.currentLane, nextLane, this);
         currentLane = nextLane;
-        wear--;
+        health--;
     }
 
     private Queue<Lane> nextStop() {
