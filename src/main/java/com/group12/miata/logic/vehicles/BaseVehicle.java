@@ -29,6 +29,7 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
     private long nextTick;
     private long lastRun = -1; // Start from -1 so it definitely runs the first time
     private static int idCounter = 1;
+    private int ticksRemaining = 0;
 
     protected GameMap gameMap;
     protected TrafficController trafficController;
@@ -79,27 +80,44 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         this.age++;
         this.lastRun = currentTick;
 
+        if (state == VehicleState.AT_STOP && ticksRemaining > 0) {
+            ticksRemaining--;
+            return false;
+        }
+
         if (route.isEmpty()) { // Reached stop
             if (!stopSequence.isEmpty()) {
                 Stop reachedStop = stopSequence.poll();
 
-                state = VehicleState.AT_STOP;
-                onStop(reachedStop);
+                if (reachedStop.isActive()) {
+                    state = VehicleState.AT_STOP;
+                    ticksRemaining = 3; // 3 second wait at a stop
+                    onStop(reachedStop);
 
-                if (newSequence.isEmpty()) { // No new itinerary has been assigned, continue circular stops
-                    stopSequence.add(reachedStop);
+                    if (newSequence.isEmpty()) { // No new itinerary has been assigned, continue circular stops
+                        stopSequence.add(reachedStop);
+                    }
                 }
-                else if (stopSequence.isEmpty() && !newSequence.isEmpty()) { // New itinerary has been assigned and we have finished the current
+
+                if (stopSequence.isEmpty() && !newSequence.isEmpty()) { // New itinerary has been assigned and we have finished the current
                     stopSequence.addAll(newSequence);
                     newSequence.clear();
                 }
 
-                route = nextStop();
+                if (!stopSequence.isEmpty()) { // Recheck
+                    route = nextStop();
+                }
             }
-
+            else {
+                state = VehicleState.WAIT;
+            }
             return false;
         }
         else if (state == VehicleState.BLOCKED) { // e.g. User deleted road in front of the car
+            if (stopSequence.isEmpty()) {
+                state = VehicleState.WAIT;
+                return false;
+            }
             route = nextStop();
             return false;
         }
@@ -144,6 +162,10 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         Queue<Lane> bestRoute = new LinkedList<>();
         int shortestDistance = Integer.MAX_VALUE; // The first route will be considered the best at the start
         Stop stop = stopSequence.peek();
+
+        if (stop == null) { // Failsafe
+            return new LinkedList<>();
+        }
 
         // Finds orientation of a road tile (EW/NS) by looking at the neighbors.
         // Can probably break this off onto another method by itself
