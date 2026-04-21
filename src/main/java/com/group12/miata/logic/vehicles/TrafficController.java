@@ -17,11 +17,11 @@ public class TrafficController {
     }
 
     // Functions on the Hashmap
-    protected void addVehicle(Vehicle vehicle, Lane spawnpoint) {
+    public void addVehicle(Vehicle vehicle, Lane spawnpoint) {
         laneMap.put(spawnpoint, vehicle);
     }
 
-    protected void removeVehicle(Vehicle vehicle) {
+    public void removeVehicle(Vehicle vehicle) {
         laneMap.remove(vehicle.getCurrentPosition());
     }
 

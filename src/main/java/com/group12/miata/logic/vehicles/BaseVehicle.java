@@ -79,24 +79,24 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         this.age++;
         this.lastRun = currentTick;
 
-        if (route.isEmpty()) {
+        if (route.isEmpty()) { // Reached stop
             if (!stopSequence.isEmpty()) {
                 Stop reachedStop = stopSequence.poll();
 
                 state = VehicleState.AT_STOP;
                 onStop(reachedStop);
 
-                if (newSequence.isEmpty()) {
-                    stopSequence.add(reachedStop); // Circular stops
+                if (newSequence.isEmpty()) { // No new itinerary has been assigned, continue circular stops
+                    stopSequence.add(reachedStop);
+                }
+                else if (stopSequence.isEmpty() && !newSequence.isEmpty()) { // New itinerary has been assigned and we have finished the current
+                    stopSequence.addAll(newSequence);
+                    newSequence.clear();
                 }
 
                 route = nextStop();
             }
-            else if (stopSequence.isEmpty() && !newSequence.isEmpty()) {
-                stopSequence.addAll(newSequence);
-                newSequence.clear();
-                route = nextStop();
-            }
+
             return false;
         }
         else if (state == VehicleState.BLOCKED) { // e.g. User deleted road in front of the car

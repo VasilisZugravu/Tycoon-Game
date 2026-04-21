@@ -17,11 +17,11 @@ public class Bus extends BaseVehicle {
 
     @Override
     protected void onStop(Stop stop) {
-        if (stop.getType() == CargoType.PASSNGR && stop instanceof BusStop busStop) {
+        if (stop.getType() == CargoType.PASSNGR && stop instanceof BusStop busStop && stop.isActive()) {
             int passengerChange = busStop.busArrival(passengers, this.getCapacity());
             passengers += passengerChange;
         } else {
-            // This should never happen but if it does we ignore it
+            // Stop probably removed, skip...
         }
     }
 }

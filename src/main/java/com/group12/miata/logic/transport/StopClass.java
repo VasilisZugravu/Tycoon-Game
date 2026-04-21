@@ -1,6 +1,7 @@
 package com.group12.miata.logic.transport;
 
 public abstract class StopClass implements Stop {
+    protected boolean active;
     private final int x, y;
     private final CargoType cargoType;
 
@@ -8,6 +9,8 @@ public abstract class StopClass implements Stop {
         this.x = x;
         this.y = y;
         this.cargoType = cargoType;
+
+        this.active = true;
     }
 
     @Override
@@ -24,4 +27,7 @@ public abstract class StopClass implements Stop {
     public CargoType getType() {
         return cargoType;
     }
+
+    @Override
+    public boolean isActive () { return active; }
 }
