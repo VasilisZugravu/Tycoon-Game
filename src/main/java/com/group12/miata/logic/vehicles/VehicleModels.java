@@ -3,8 +3,8 @@ package com.group12.miata.logic.vehicles;
 import com.group12.miata.logic.transport.CargoType;
 
 public enum VehicleModels {
-    MIATA("Miata", VehicleType.CAR, CargoType.PASSNGR, 300, 2, 8900),
-    RX7("RX7", VehicleType.CAR, CargoType.PASSNGR, 200, 2, 15000),
+    MIATA("Miata", VehicleType.CAR, CargoType.PASSNGR, 200, 1, 8900),
+    SEDAN("Ordinary Sedan", VehicleType.CAR, CargoType.PASSNGR, 300, 4, 15000),
 
     CITARO("MB Citaro", VehicleType.BUS, CargoType.PASSNGR, 150, 65, 25000),
     IKARUS("Ikarus 260", VehicleType.BUS, CargoType.PASSNGR, 90, 55, 15000),

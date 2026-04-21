@@ -58,14 +58,24 @@ public class FreightStop extends StopClass {
         if(attachedIndustry != null) {
             Set<FreightType> providedOutputs =  attachedIndustry.getOutputs();
 
-            if (type==null) {
-                FreightType firstAvailable = providedOutputs.iterator().next();
-                return attachedIndustry.outgoingMaterial(firstAvailable, spaceAvailable);
-            }
-            else if(providedOutputs.contains(type)){
+            if(providedOutputs.contains(type)){
                 return attachedIndustry.outgoingMaterial(type, spaceAvailable);
             }
+            else{
+                return -1;
+            }
+        }
+        else if (attachedCity != null) {
+            return 0;
         }
         return 0;
+    }
+
+    public FreightType getFirstAvailable () {
+        if (attachedIndustry == null) {
+            return null;
+        }
+        Set<FreightType> providedOutputs =  attachedIndustry.getOutputs();
+        return providedOutputs.iterator().next();
     }
 }
