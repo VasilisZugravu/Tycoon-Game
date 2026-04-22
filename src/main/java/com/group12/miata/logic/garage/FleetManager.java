@@ -1,14 +1,22 @@
 package com.group12.miata.logic.garage;
 
-import com.group12.miata.engine.Direction;
-import com.group12.miata.engine.GameEngine;
-import com.group12.miata.logic.vehicles.*;
-import com.group12.miata.map.GameMap;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+
+import com.group12.miata.engine.Direction;
+import com.group12.miata.engine.GameEngine;
+import com.group12.miata.logic.vehicles.BaseVehicle;
+import com.group12.miata.logic.vehicles.Bus;
+import com.group12.miata.logic.vehicles.Car;
+import com.group12.miata.logic.vehicles.Lane;
+import com.group12.miata.logic.vehicles.Pathfinder;
+import com.group12.miata.logic.vehicles.TrafficController;
+import com.group12.miata.logic.vehicles.Truck;
+import com.group12.miata.logic.vehicles.Vehicle;
+import com.group12.miata.logic.vehicles.VehicleSpecs;
+import com.group12.miata.map.GameMap;
 
 /**
  * Manages garages and the fleet of vehicles on the map.
@@ -38,6 +46,10 @@ public class FleetManager {
     public boolean placeGarage(int x, int y) {
         if (!gameMap.isRoad(x, y)) return false;
         if (isGarageAt(x, y))     return false;
+        // Require at least one adjacent road so the vehicle has somewhere to go
+        boolean hasNeighbour = gameMap.isRoad(x, y - 1) || gameMap.isRoad(x, y + 1)
+                             || gameMap.isRoad(x + 1, y) || gameMap.isRoad(x - 1, y);
+        if (!hasNeighbour) return false;
         garages.add(new GarageImpl(x, y));
         return true;
     }
@@ -63,9 +75,9 @@ public class FleetManager {
     public boolean spawnVehicle(VehicleSpecs specs, int garageX, int garageY) {
         // Pick a spawn lane: the garage tile itself in a direction that has a road
         Direction spawnDir = pickSpawnDirection(garageX, garageY);
-        if (spawnDir == null) return false;  // no adjacent road — shouldn't happen
-
         Lane spawnLane = new Lane(garageX, garageY, spawnDir);
+
+        System.out.println("[FleetManager] spawnVehicle: " + specs.model() + " at (" + garageX + "," + garageY + ") dir=" + spawnDir);
 
         BaseVehicle v = switch (specs.type()) {
             case CAR   -> new Car  (specs, gameMap, trafficController, pathFinder);
@@ -76,6 +88,7 @@ public class FleetManager {
         v.spawn(spawnLane);
         engine.registerTickable(v);
         vehicles.add(v);
+        System.out.println("[FleetManager] spawned OK. Total in laneMap: " + trafficController.getAllVehs().size());
 
         // Attach to garage record
         for (GarageImpl g : garages) {
@@ -88,11 +101,13 @@ public class FleetManager {
     }
 
     private Direction pickSpawnDirection(int x, int y) {
+        // Prefer a direction that leads to a road neighbour so the vehicle can wander
         if (gameMap.isRoad(x, y - 1)) return Direction.NORTH;
         if (gameMap.isRoad(x, y + 1)) return Direction.SOUTH;
         if (gameMap.isRoad(x + 1, y)) return Direction.EAST;
         if (gameMap.isRoad(x - 1, y)) return Direction.WEST;
-        return null;
+        // Garage tile itself is a road — spawn there facing east as a fallback
+        return Direction.EAST;
     }
 
     // ── Query ─────────────────────────────────────────────────────────────────

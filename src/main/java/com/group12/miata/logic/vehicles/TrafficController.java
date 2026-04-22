@@ -1,12 +1,12 @@
 package com.group12.miata.logic.vehicles;
 
-import com.group12.miata.engine.Direction;
-import com.group12.miata.engine.VehicleTrafficControl; // Traffic lights
-
 import java.util.ArrayList;
-import java.util.Map;
-import java.util.HashMap;
+import java.util.HashMap; // Traffic lights
 import java.util.List;
+import java.util.Map;
+
+import com.group12.miata.engine.Direction;
+import com.group12.miata.engine.VehicleTrafficControl;
 
 public class TrafficController {
     private final Map<Lane, Vehicle> laneMap = new HashMap<>();

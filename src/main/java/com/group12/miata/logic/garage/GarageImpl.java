@@ -1,10 +1,10 @@
 package com.group12.miata.logic.garage;
 
-import com.group12.miata.logic.vehicles.Vehicle;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import com.group12.miata.logic.vehicles.Vehicle;
 
 /**
  * A placed garage on the map.

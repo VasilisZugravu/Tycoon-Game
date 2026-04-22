@@ -668,23 +668,36 @@ public class MainWindow extends JFrame {
             JOptionPane.showMessageDialog(this, "No vehicles available.", "Dealership", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
+        int funds = controller.getFunds();
         String[] options = models.stream()
-                .map(s -> s.model() + "  [" + s.type() + "]  $" + s.price() + "  cap:" + s.capacity())
+                .map(s -> {
+                    boolean canAfford = funds >= s.price();
+                    String label = s.model() + "  [" + s.type() + "]  $" + s.price() + "  cap:" + s.capacity();
+                    return canAfford ? label : label + "  ❌ can't afford";
+                })
                 .toArray(String[]::new);
         int choice = JOptionPane.showOptionDialog(this,
                 "<html><b>🚗 Buy a vehicle for Garage at (" + garageX + "," + garageY + ")</b><br>" +
-                "Funds: " + formatCurrency(controller.getFunds()) + "</html>",
+                "Funds: <b>" + formatCurrency(funds) + "</b></html>",
                 "Dealership",
                 JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
                 null, options, options[0]);
         if (choice < 0) return;
-        UiBuildResult result = controller.buyAndSpawnVehicle(models.get(choice).model(), garageX, garageY);
+        VehicleSpecs chosen = models.get(choice);
+        if (funds < chosen.price()) {
+            JOptionPane.showMessageDialog(this,
+                "<html>⚠ Not enough funds!<br>Need <b>" + formatCurrency(chosen.price()) +
+                "</b>, have <b>" + formatCurrency(funds) + "</b>.</html>",
+                "Insufficient Funds", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        UiBuildResult result = controller.buyAndSpawnVehicle(chosen.model(), garageX, garageY);
         if (result == UiBuildResult.SUCCESS) {
-            showStatusMessage("🚗  " + models.get(choice).model() + " purchased and spawned at (" + garageX + "," + garageY + ")!");
+            showStatusMessage("🚗  " + chosen.model() + " purchased and spawned at (" + garageX + "," + garageY + ")!");
         } else if (result == UiBuildResult.ERROR_INSUFFICIENT_FUNDS) {
-            showStatusMessage("⚠  Not enough funds to buy " + models.get(choice).model() + ".");
+            showStatusMessage("⚠  Not enough funds to buy " + chosen.model() + ".");
         } else {
-            showStatusMessage("⚠  Could not spawn vehicle — place the garage on a road tile first.");
+            showStatusMessage("⚠  Could not spawn vehicle — place the garage on a connected road tile.");
         }
         refreshHud();
     }

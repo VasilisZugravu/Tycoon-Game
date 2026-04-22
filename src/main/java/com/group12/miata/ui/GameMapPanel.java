@@ -1,9 +1,5 @@
 package com.group12.miata.ui;
 
-import com.group12.miata.logic.vehicles.Lane;
-import com.group12.miata.logic.vehicles.Vehicle;
-import com.group12.miata.logic.vehicles.VehicleType;
-
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -24,6 +20,9 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+
+import com.group12.miata.logic.vehicles.Lane;
+import com.group12.miata.logic.vehicles.Vehicle;
 
 public class GameMapPanel extends JPanel {
     private static final int TILE_SIZE = 18;
@@ -117,6 +116,9 @@ public class GameMapPanel extends JPanel {
 
         if (controller.isTrafficLightAt(x, y) && mainWindow != null) {
             mainWindow.showTrafficLightEditDialog(x, y);
+        } else if (tile.getType() == UiTileType.GARAGE && mainWindow != null) {
+            statusLabel.setText("Garage at (" + x + "," + y + ") — opening dealership.");
+            mainWindow.showDealershipDialog(x, y);
         } else {
             statusLabel.setText("Inspecting (" + x + ", " + y + ") — " + tile.getTitle());
         }
@@ -631,9 +633,9 @@ public class GameMapPanel extends JPanel {
             Color body;
             int w, h;
             switch (v.getType()) {
-                case BUS   -> { body = new Color(30, 100, 220);  w = 7; h = 5; }
-                case TRUCK -> { body = new Color(180, 100, 30);  w = 6; h = 4; }
-                default    -> { body = new Color(240, 200, 40);  w = 5; h = 4; }  // CAR
+                case BUS   -> { body = new Color(30, 100, 220);  w = 14; h = 10; }
+                case TRUCK -> { body = new Color(180, 100, 30);  w = 13; h = 9; }
+                default    -> { body = new Color(240, 200, 40);  w = 12; h = 8; }  // CAR
             }
 
             // Rotate bounding box to match direction of travel

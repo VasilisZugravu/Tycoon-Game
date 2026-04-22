@@ -1,15 +1,15 @@
 package com.group12.miata.logic.vehicles;
 
-import com.group12.miata.engine.Tickable;
-import com.group12.miata.engine.TickContext;
-import com.group12.miata.logic.transport.Stop;
-import com.group12.miata.map.GameMap;
-import com.group12.miata.engine.Direction;
-
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
+
+import com.group12.miata.engine.Direction;
+import com.group12.miata.engine.TickContext;
+import com.group12.miata.engine.Tickable;
+import com.group12.miata.logic.transport.Stop;
+import com.group12.miata.map.GameMap;
 
 
 public abstract class BaseVehicle implements Vehicle,  Tickable {
@@ -56,73 +56,74 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
     /** Place the vehicle on the map at the given lane (called by FleetManager after construction). */
     public void spawn(Lane startLane) {
         this.currentLane = startLane;
-        this.state       = VehicleState.IDLE;
+        this.state       = VehicleState.ENROUTE; // start moving immediately
         trafficController.registerVehicle(this, startLane);
     }
 
     @Override
     public long getNextTick() {
-        return this.nextTick; //Notifies the engine when asked that it needs to run
+        return this.nextTick;
     }
 
     @Override
     public void setNextTick(long nextTick) {
-        this.nextTick = nextTick; //Schedules it to run again
+        this.nextTick = nextTick;
     }
 
     @Override
     public void onTick(TickContext context) {
         long currentTick = context.currentTick();
-
-        if (this.lastRun == currentTick || this.state == VehicleState.IDLE) {
-            return; //Has already moved or is idle
-        }
-
+        if (this.lastRun == currentTick) return;
         tryMoving(currentTick);
     }
 
-
     @Override
     public boolean tryMoving(long currentTick) {
-        if (this.lastRun == currentTick) {
-            return false; // Already "played" this tick
-        }
+        if (this.lastRun == currentTick) return false;
 
         this.age++;
         this.lastRun = currentTick;
 
+        // ── No stop sequence → wander randomly along any adjacent road ────────
+        if (stopSequence.isEmpty() && newSequence.isEmpty()) {
+            state = VehicleState.ENROUTE;
+            if (route.isEmpty()) {
+                route = pickRandomNeighbour();
+            }
+            if (route.isEmpty()) return false; // completely isolated tile
+        }
+
         if (route.isEmpty()) {
             if (!stopSequence.isEmpty()) {
                 Stop reachedStop = stopSequence.poll();
-
                 if (newSequence.isEmpty()) {
-                    stopSequence.add(reachedStop); // Circular stops
+                    stopSequence.add(reachedStop); // circular
                 }
-
                 route = nextStop();
-            }
-            else if (stopSequence.isEmpty() && !newSequence.isEmpty()) {
+            } else if (!newSequence.isEmpty()) {
                 stopSequence.addAll(newSequence);
                 newSequence.clear();
                 route = nextStop();
             }
             return false;
-        }
-        else if (state == VehicleState.BLOCKED) { // e.g. User deleted road in front of the car
-            route = nextStop();
+        } else if (state == VehicleState.BLOCKED) {
+            route = stopSequence.isEmpty() ? pickRandomNeighbour() : nextStop();
             return false;
         }
 
-        Lane nextLane = route.peek();
+        Lane nextLane = route.poll(); // consume from queue so we don't re-enter the same tile
 
         if (!gameMap.isRoad(nextLane.x(), nextLane.y())) {
             state = VehicleState.BLOCKED;
-            return false; // Road is blocked, will try to find a new route on the next tick
+            route = pickRandomNeighbour(); // find a new path around the obstacle
+            return false;
         }
 
         if (gameMap.isCrossroad(nextLane.x(), nextLane.y())) {
             boolean permission = trafficController.enterIntersection(this, nextLane);
             if (!permission) {
+                // put it back so we retry next tick
+                ((java.util.LinkedList<Lane>) route).addFirst(nextLane);
                 state = VehicleState.WAIT;
                 return false;
             }
@@ -131,7 +132,9 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         Vehicle vehInFront = trafficController.getVehicle(nextLane);
         if (vehInFront != null) {
             if (!vehInFront.tryMoving(currentTick)) {
-                this.state = VehicleState.WAIT; // The car "behind" will wait to see what the car in front does
+                // put it back so we retry next tick
+                ((java.util.LinkedList<Lane>) route).addFirst(nextLane);
+                this.state = VehicleState.WAIT;
                 return false;
             }
         }
@@ -146,6 +149,37 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         trafficController.updatePosition(this.currentLane, nextLane, this);
         currentLane = nextLane;
         wear--;
+    }
+
+    /** Pick a random adjacent road lane for wandering when no stops are assigned. */
+    private Queue<Lane> pickRandomNeighbour() {
+        int x = currentLane.x();
+        int y = currentLane.y();
+        Direction coming = currentLane.direction();
+
+        // Build candidates — exclude the reverse direction to avoid bouncing
+        List<Lane> options = new ArrayList<>();
+        if (coming != Direction.SOUTH && gameMap.isRoad(x, y - 1)) options.add(new Lane(x, y - 1, Direction.NORTH));
+        if (coming != Direction.NORTH && gameMap.isRoad(x, y + 1)) options.add(new Lane(x, y + 1, Direction.SOUTH));
+        if (coming != Direction.WEST  && gameMap.isRoad(x + 1, y)) options.add(new Lane(x + 1, y, Direction.EAST));
+        if (coming != Direction.EAST  && gameMap.isRoad(x - 1, y)) options.add(new Lane(x - 1, y, Direction.WEST));
+
+        // If all forwards are blocked, allow reversing
+        if (options.isEmpty()) {
+            if (gameMap.isRoad(x, y - 1)) options.add(new Lane(x, y - 1, Direction.NORTH));
+            if (gameMap.isRoad(x, y + 1)) options.add(new Lane(x, y + 1, Direction.SOUTH));
+            if (gameMap.isRoad(x + 1, y)) options.add(new Lane(x + 1, y, Direction.EAST));
+            if (gameMap.isRoad(x - 1, y)) options.add(new Lane(x - 1, y, Direction.WEST));
+        }
+
+        if (options.isEmpty()) return new LinkedList<>();
+        // Prefer continuing straight if possible
+        Lane straight = options.stream().filter(l -> l.direction() == coming).findFirst().orElse(null);
+        Lane next = straight != null && Math.random() < 0.6 ? straight
+                  : options.get((int)(Math.random() * options.size()));
+        Queue<Lane> q = new LinkedList<>();
+        q.add(next);
+        return q;
     }
 
     private Queue<Lane> nextStop() {

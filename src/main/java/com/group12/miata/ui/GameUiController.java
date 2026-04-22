@@ -1,11 +1,11 @@
 package com.group12.miata.ui;
 
+import java.util.List;
+import java.util.Map;
+
 import com.group12.miata.logic.vehicles.Lane;
 import com.group12.miata.logic.vehicles.Vehicle;
 import com.group12.miata.logic.vehicles.VehicleSpecs;
-
-import java.util.List;
-import java.util.Map;
 
 public interface GameUiController {
     int getMapWidth();

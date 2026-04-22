@@ -1,5 +1,10 @@
 package com.group12.miata.ui;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.engine.TrafficLight;
@@ -19,11 +24,6 @@ import com.group12.miata.map.GameMap;
 import com.group12.miata.map.IndustryType;
 import com.group12.miata.map.Tile;
 import com.group12.miata.map.TileType;
-
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 /**
  * Adapter that bridges the real engine/map/economy into GameUiController.
  * All values come from the real objects — nothing is simulated inside here.
@@ -33,7 +33,7 @@ public class SwingGameUiController implements GameUiController {
     private static final int ROAD_BUILD_COST   = 100;
     private static final int BUS_STOP_COST     = 300;
     private static final int FREIGHT_STOP_COST = 500;
-    private static final int GARAGE_COST       = 2_000;
+    private static final int GARAGE_COST       = 500;
 
     private final GameEngine          engine;
     private final GameMap             map;
