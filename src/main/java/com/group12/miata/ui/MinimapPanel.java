@@ -137,6 +137,7 @@ public class MinimapPanel extends JPanel {
             case FOREST       -> new Color(36, 88, 32);
             case BUS_STOP     -> new Color(40, 120, 220);
             case FREIGHT_STOP -> new Color(210, 120, 20);
+            case GARAGE       -> new Color(140, 90, 40);
         };
     }
 }

@@ -6,39 +6,55 @@ import com.group12.miata.engine.TrafficLight;
 import com.group12.miata.engine.TrafficLightBuildResult;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.garage.DealershipImpl;
+import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.transport.CargoType;
 import com.group12.miata.logic.transport.StopManager;
+import com.group12.miata.logic.vehicles.Lane;
+import com.group12.miata.logic.vehicles.Vehicle;
+import com.group12.miata.logic.vehicles.VehicleModels;
+import com.group12.miata.logic.vehicles.VehicleSpecs;
 import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.IndustryType;
 import com.group12.miata.map.Tile;
 import com.group12.miata.map.TileType;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 /**
  * Adapter that bridges the real engine/map/economy into GameUiController.
  * All values come from the real objects — nothing is simulated inside here.
  */
 public class SwingGameUiController implements GameUiController {
 
-    private static final int ROAD_BUILD_COST        = 100;
-    private static final int BUS_STOP_COST           = 300;
-    private static final int FREIGHT_STOP_COST       = 500;
+    private static final int ROAD_BUILD_COST   = 100;
+    private static final int BUS_STOP_COST     = 300;
+    private static final int FREIGHT_STOP_COST = 500;
+    private static final int GARAGE_COST       = 2_000;
 
     private final GameEngine          engine;
     private final GameMap             map;
     private final EconManager         economy;
     private final TrafficLightManager trafficLightManager;
     private final StopManager         stopManager;
+    private final FleetManager        fleetManager;
+    private final DealershipImpl      dealership;
 
     public SwingGameUiController(GameEngine engine, GameMap map,
                                  EconManager economy,
                                  TrafficLightManager trafficLightManager,
-                                 StopManager stopManager) {
+                                 StopManager stopManager,
+                                 FleetManager fleetManager) {
         this.engine              = engine;
         this.map                 = map;
         this.economy             = economy;
         this.trafficLightManager = trafficLightManager;
         this.stopManager         = stopManager;
+        this.fleetManager        = fleetManager;
+        this.dealership          = new DealershipImpl(economy);
     }
 
     // ── Map geometry ──────────────────────────────────────────────────────────
@@ -51,6 +67,8 @@ public class SwingGameUiController implements GameUiController {
             return new UiTile(x, y, UiTileType.EMPTY, "Out of bounds", "");
         Tile tile = map.getTile(x, y);
         // Overlay stop types on top of whatever the map tile is
+        if (fleetManager.isGarageAt(x, y))
+            return new UiTile(x, y, UiTileType.GARAGE, "Garage", "A vehicle garage. Park vehicles here and send them on routes.");
         if (stopManager.getBusStops().containsKey(new StopManager.Coord(x, y)))
             return new UiTile(x, y, UiTileType.BUS_STOP, "Bus Stop", "A passenger bus stop. Buses pick up and drop off passengers here, generating revenue per rider.");
         if (stopManager.getFreightStops().containsKey(new StopManager.Coord(x, y)))
@@ -207,8 +225,13 @@ public class SwingGameUiController implements GameUiController {
 
     @Override
     public UiBuildResult placeBusStop(int x, int y) {
-        if (!map.isInBounds(x, y))           return UiBuildResult.ERROR_OUT_OF_BOUNDS;
-        if (!economy.spendBalance(BUS_STOP_COST)) return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
+        if (!map.isInBounds(x, y))
+            return UiBuildResult.ERROR_OUT_OF_BOUNDS;
+        // only allow stops on roads
+        if (map.getTile(x, y).getType() != TileType.ROAD)
+            return UiBuildResult.ERROR_NOT_A_ROAD;
+        if (!economy.spendBalance(BUS_STOP_COST))
+            return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
         boolean ok = stopManager.addStop(x, y, CargoType.PASSNGR);
         if (!ok) { economy.addBalance(BUS_STOP_COST); return UiBuildResult.ERROR_ALREADY_HAS_STOP; }
         return UiBuildResult.SUCCESS;
@@ -216,8 +239,13 @@ public class SwingGameUiController implements GameUiController {
 
     @Override
     public UiBuildResult placeFreightStop(int x, int y) {
-        if (!map.isInBounds(x, y))                return UiBuildResult.ERROR_OUT_OF_BOUNDS;
-        if (!economy.spendBalance(FREIGHT_STOP_COST)) return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
+        if (!map.isInBounds(x, y))
+            return UiBuildResult.ERROR_OUT_OF_BOUNDS;
+        // only allow stops on roads
+        if (map.getTile(x, y).getType() != TileType.ROAD)
+            return UiBuildResult.ERROR_NOT_A_ROAD;
+        if (!economy.spendBalance(FREIGHT_STOP_COST))
+            return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
         boolean ok = stopManager.addStop(x, y, CargoType.FREIGHT);
         if (!ok) { economy.addBalance(FREIGHT_STOP_COST); return UiBuildResult.ERROR_ALREADY_HAS_STOP; }
         return UiBuildResult.SUCCESS;
@@ -228,4 +256,49 @@ public class SwingGameUiController implements GameUiController {
     @Override public boolean isFreightStopAt(int x, int y) { return stopManager.getFreightStops().containsKey(new StopManager.Coord(x, y)); }
     @Override public int getBusStopCount()                  { return stopManager.getBusStopCount(); }
     @Override public int getFreightStopCount()              { return stopManager.getFreightStopCount(); }
+
+    // ── Garages ───────────────────────────────────────────────────────────────
+    @Override public int getGarageCost() { return GARAGE_COST; }
+
+    @Override
+    public UiBuildResult placeGarage(int x, int y) {
+        if (!map.isInBounds(x, y))             return UiBuildResult.ERROR_OUT_OF_BOUNDS;
+        if (!map.isRoad(x, y))                  return UiBuildResult.ERROR_NOT_A_ROAD;
+        if (!economy.spendBalance(GARAGE_COST)) return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
+        boolean ok = fleetManager.placeGarage(x, y);
+        if (!ok) { economy.addBalance(GARAGE_COST); return UiBuildResult.ERROR_UNKNOWN; }
+        return UiBuildResult.SUCCESS;
+    }
+
+    @Override public boolean isGarageAt(int x, int y) { return fleetManager.isGarageAt(x, y); }
+
+    // ── Fleet / Dealership ────────────────────────────────────────────────────
+    @Override
+    public List<VehicleSpecs> getAvailableModels() {
+        return Arrays.stream(dealership.availableModels())
+                .map(VehicleModels::getSpecs)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public UiBuildResult buyAndSpawnVehicle(String modelName, int garageX, int garageY) {
+        VehicleModels model = null;
+        for (VehicleModels m : VehicleModels.values()) {
+            if (m.name().equalsIgnoreCase(modelName) || m.getSpecs().model().equalsIgnoreCase(modelName)) {
+                model = m;
+                break;
+            }
+        }
+        if (model == null) return UiBuildResult.ERROR_UNKNOWN;
+        VehicleSpecs specs = dealership.buy(model);   // deducts cost
+        if (specs == null)  return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
+        boolean ok = fleetManager.spawnVehicle(specs, garageX, garageY);
+        if (!ok) { economy.addBalance(specs.price()); return UiBuildResult.ERROR_UNKNOWN; }
+        return UiBuildResult.SUCCESS;
+    }
+
+    @Override
+    public Map<Lane, Vehicle> getActiveVehicles() {
+        return fleetManager.getAllVehicles();
+    }
 }

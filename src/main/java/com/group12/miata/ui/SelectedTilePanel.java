@@ -176,6 +176,7 @@ public class SelectedTilePanel extends JPanel {
             case FOREST       -> "FOREST";
             case BUS_STOP     -> "BUS STOP";
             case FREIGHT_STOP -> "FREIGHT STOP";
+            case GARAGE       -> "GARAGE";
         };
     }
 
@@ -188,6 +189,7 @@ public class SelectedTilePanel extends JPanel {
             case FOREST       -> "Dense woodland";
             case BUS_STOP     -> "Passenger transport stop";
             case FREIGHT_STOP -> "Cargo transport stop";
+            case GARAGE       -> "Vehicle depot";
         };
     }
 
@@ -200,13 +202,14 @@ public class SelectedTilePanel extends JPanel {
             case FOREST       -> "Forest";
             case BUS_STOP     -> "Bus Stop";
             case FREIGHT_STOP -> "Freight Stop";
+            case GARAGE       -> "Garage";
         };
     }
 
     private String getBuildableText(UiTileType type) {
         return switch (type) {
-            case EMPTY, FOREST                            -> "Yes (extra cost for forest)";
-            case ROAD, CITY, INDUSTRY, BUS_STOP, FREIGHT_STOP -> "No";
+            case EMPTY, FOREST                                       -> "Yes (extra cost for forest)";
+            case ROAD, CITY, INDUSTRY, BUS_STOP, FREIGHT_STOP, GARAGE -> "No";
         };
     }
 
@@ -219,6 +222,7 @@ public class SelectedTilePanel extends JPanel {
             case FOREST       -> "No network";
             case BUS_STOP     -> "Passenger pickup/dropoff";
             case FREIGHT_STOP -> "Cargo loading/unloading";
+            case GARAGE       -> "Vehicle depot";
         };
     }
 
@@ -231,6 +235,7 @@ public class SelectedTilePanel extends JPanel {
             case FOREST       -> "$350 (+ clearing)";
             case BUS_STOP     -> "$300";
             case FREIGHT_STOP -> "$500";
+            case GARAGE       -> "$2,000";
         };
     }
 
@@ -243,6 +248,7 @@ public class SelectedTilePanel extends JPanel {
             case FOREST       -> "Dense forest. A road can be built here but requires clearing costs on top of the standard build fee.";
             case BUS_STOP     -> "A bus stop for passenger transport. Buses pick up and drop off riders here, generating ticket revenue.";
             case FREIGHT_STOP -> "A freight stop for cargo transport. Trucks load and unload goods to connect industries and cities.";
+            case GARAGE       -> "A vehicle garage. Vehicles are stored and dispatched from here. Use the dealership to buy new vehicles.";
         };
     }
 

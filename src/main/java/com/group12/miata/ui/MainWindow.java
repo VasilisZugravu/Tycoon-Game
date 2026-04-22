@@ -33,7 +33,9 @@ import javax.swing.border.EmptyBorder;
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.transport.StopManager;
+import com.group12.miata.logic.vehicles.VehicleSpecs;
 import com.group12.miata.map.GameMap;
 
 public class MainWindow extends JFrame {
@@ -75,6 +77,7 @@ public class MainWindow extends JFrame {
     private final JButton trafficLightButton;
     private final JButton busStopButton;
     private final JButton freightStopButton;
+    private final JButton garageButton;
     private final JButton bulldozeButton;
     private final JButton trafficButton;
     private final JButton economyButton;
@@ -94,8 +97,9 @@ public class MainWindow extends JFrame {
     private UiMode currentMode = UiMode.INSPECT;
 
     public MainWindow(GameEngine engine, GameMap map, EconManager economy,
-                      TrafficLightManager trafficLightManager, StopManager stopManager) {
-        this.controller = new SwingGameUiController(engine, map, economy, trafficLightManager, stopManager);
+                      TrafficLightManager trafficLightManager, StopManager stopManager,
+                      FleetManager fleetManager) {
+        this.controller = new SwingGameUiController(engine, map, economy, trafficLightManager, stopManager, fleetManager);
         this.objectiveGoal = new ConnectionGoal(
                 "Northport",
                 new Zone(20, 22, 10, 12),
@@ -183,14 +187,16 @@ public class MainWindow extends JFrame {
         trafficLightButton = createToolButton("🚦 T-Light");
         busStopButton      = createToolButton("🚌 Bus Stop");
         freightStopButton  = createToolButton("📦 Freight");
+        garageButton       = createToolButton("🏠 Garage");
         bulldozeButton     = createToolButton("💣 Bulldoze");
         trafficButton      = createToolButton("🚗 Traffic");
         economyButton      = createToolButton("💰 Economy");
         inspectButton.setToolTipText("Inspect tiles and review local information.");
         buildRoadButton.setToolTipText("Build roads to connect cities and industry.");
         trafficLightButton.setToolTipText("Place a traffic light on a crossroads ($500).");
-        busStopButton.setToolTipText("Place a bus stop for passenger transport ($300).");
-        freightStopButton.setToolTipText("Place a freight stop for cargo transport ($500).");
+        busStopButton.setToolTipText("Place a bus stop on a road tile ($300).");
+        freightStopButton.setToolTipText("Place a freight stop on a road tile ($500).");
+        garageButton.setToolTipText("Build a garage on a road tile ($2000). Then buy vehicles from the dealership.");
         bulldozeButton.setToolTipText("Planned: remove placed infrastructure.");
         trafficButton.setToolTipText("Planned: monitor traffic flow.");
         economyButton.setToolTipText("Planned: review finances and demand.");
@@ -222,6 +228,8 @@ public class MainWindow extends JFrame {
         toolbar.add(busStopButton);
         toolbar.add(Box.createVerticalStrut(6));
         toolbar.add(freightStopButton);
+        toolbar.add(Box.createVerticalStrut(6));
+        toolbar.add(garageButton);
         toolbar.add(Box.createVerticalStrut(6));
         toolbar.add(bulldozeButton);
         toolbar.add(Box.createVerticalStrut(14));
@@ -345,6 +353,7 @@ public class MainWindow extends JFrame {
         trafficLightButton.addActionListener(e -> setMode(UiMode.PLACE_TRAFFIC_LIGHT));
         busStopButton.addActionListener(e -> setMode(UiMode.PLACE_BUS_STOP));
         freightStopButton.addActionListener(e -> setMode(UiMode.PLACE_FREIGHT_STOP));
+        garageButton.addActionListener(e -> setMode(UiMode.PLACE_GARAGE));
 
         pauseButton.addActionListener(e -> { controller.setSpeed(UiSpeed.PAUSED);    refreshSpeedState(); showStatusMessage("⏸  Simulation paused."); });
         normalButton.addActionListener(e -> { controller.setSpeed(UiSpeed.NORMAL);   refreshSpeedState(); showStatusMessage("▶  Speed: Normal."); });
@@ -359,8 +368,9 @@ public class MainWindow extends JFrame {
             case INSPECT             -> { setActiveToolButton(inspectButton);      showStatusMessage("🔍  Inspect mode — click any tile."); }
             case BUILD_ROAD          -> { setActiveToolButton(buildRoadButton);    showStatusMessage("🛤  Road mode — click empty tiles to build. Cost: " + formatCurrency(controller.getRoadBuildCost()) + " each."); }
             case PLACE_TRAFFIC_LIGHT -> { setActiveToolButton(trafficLightButton); showStatusMessage("🚦  Traffic Light mode — click a crossroads to place. Cost: " + formatCurrency(controller.getTrafficLightCost())); }
-            case PLACE_BUS_STOP      -> { setActiveToolButton(busStopButton);      showStatusMessage("🚌  Bus Stop mode — click any tile to place. Cost: " + formatCurrency(controller.getBusStopCost())); }
-            case PLACE_FREIGHT_STOP  -> { setActiveToolButton(freightStopButton);  showStatusMessage("📦  Freight Stop mode — click any tile to place. Cost: " + formatCurrency(controller.getFreightStopCost())); }
+            case PLACE_BUS_STOP      -> { setActiveToolButton(busStopButton);      showStatusMessage("🚌  Bus Stop mode — click a road tile to place. Cost: " + formatCurrency(controller.getBusStopCost())); }
+            case PLACE_FREIGHT_STOP  -> { setActiveToolButton(freightStopButton);  showStatusMessage("📦  Freight Stop mode — click a road tile to place. Cost: " + formatCurrency(controller.getFreightStopCost())); }
+            case PLACE_GARAGE        -> { setActiveToolButton(garageButton);       showStatusMessage("🏠  Garage mode — click a road tile to build. Cost: " + formatCurrency(controller.getGarageCost())); }
         }
         refreshHud();
     }
@@ -404,6 +414,9 @@ public class MainWindow extends JFrame {
         } else if (currentMode == UiMode.PLACE_FREIGHT_STOP) {
             String suffix = controller.getFunds() >= controller.getFreightStopCost() ? "✓ Ready" : "⚠ Low Funds";
             buildCostLabel.setText("  Freight: " + formatCurrency(controller.getFreightStopCost()) + "  " + suffix + "  ");
+        } else if (currentMode == UiMode.PLACE_GARAGE) {
+            String suffix = controller.getFunds() >= controller.getGarageCost() ? "✓ Ready" : "⚠ Low Funds";
+            buildCostLabel.setText("  Garage: " + formatCurrency(controller.getGarageCost()) + "  " + suffix + "  ");
         } else {
             buildCostLabel.setText("  Mode: Inspect  ");
         }
@@ -526,6 +539,9 @@ public class MainWindow extends JFrame {
         resetSquareButton(inspectButton);
         resetSquareButton(buildRoadButton);
         resetSquareButton(trafficLightButton);
+        resetSquareButton(busStopButton);
+        resetSquareButton(freightStopButton);
+        resetSquareButton(garageButton);
         resetSquareButton(bulldozeButton);
         resetSquareButton(trafficButton);
         resetSquareButton(economyButton);
@@ -643,6 +659,34 @@ public class MainWindow extends JFrame {
 
     public void setSelectedTileText(int x, int y) {
         selectedTilePanel.setTile(controller.getTileAt(x, y));
+    }
+
+    /** Opens the dealership dialog anchored to a specific garage tile. */
+    public void showDealershipDialog(int garageX, int garageY) {
+        java.util.List<VehicleSpecs> models = controller.getAvailableModels();
+        if (models.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No vehicles available.", "Dealership", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        String[] options = models.stream()
+                .map(s -> s.model() + "  [" + s.type() + "]  $" + s.price() + "  cap:" + s.capacity())
+                .toArray(String[]::new);
+        int choice = JOptionPane.showOptionDialog(this,
+                "<html><b>🚗 Buy a vehicle for Garage at (" + garageX + "," + garageY + ")</b><br>" +
+                "Funds: " + formatCurrency(controller.getFunds()) + "</html>",
+                "Dealership",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
+                null, options, options[0]);
+        if (choice < 0) return;
+        UiBuildResult result = controller.buyAndSpawnVehicle(models.get(choice).model(), garageX, garageY);
+        if (result == UiBuildResult.SUCCESS) {
+            showStatusMessage("🚗  " + models.get(choice).model() + " purchased and spawned at (" + garageX + "," + garageY + ")!");
+        } else if (result == UiBuildResult.ERROR_INSUFFICIENT_FUNDS) {
+            showStatusMessage("⚠  Not enough funds to buy " + models.get(choice).model() + ".");
+        } else {
+            showStatusMessage("⚠  Could not spawn vehicle — place the garage on a road tile first.");
+        }
+        refreshHud();
     }
 
     private void handleRoadBuildSuccess(Integer startX, Integer startY) {

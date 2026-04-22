@@ -6,7 +6,10 @@ import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.transport.StopManager;
+import com.group12.miata.logic.vehicles.Pathfinder;
+import com.group12.miata.logic.vehicles.TrafficController;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.ui.MainWindow;
 
@@ -24,10 +27,15 @@ public class Main {
         engine.setTrafficLightManager(trafficLightManager);
         StopManager stopManager = new StopManager(economy);
 
+        // Giorgos' vehicle systems
+        TrafficController trafficController = new TrafficController(trafficLightManager);
+        Pathfinder pathFinder = new Pathfinder(map);
+        FleetManager fleetManager = new FleetManager(map, trafficController, pathFinder, engine);
+
         Thread engineThread = new Thread(engine);
         engineThread.start();
 
-        MainWindow window = new MainWindow(engine, map, economy, trafficLightManager, stopManager);
+        MainWindow window = new MainWindow(engine, map, economy, trafficLightManager, stopManager, fleetManager);
         window.showWindow();
 
         Scanner scanner = new Scanner(System.in);

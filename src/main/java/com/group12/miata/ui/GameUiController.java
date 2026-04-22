@@ -1,5 +1,12 @@
 package com.group12.miata.ui;
 
+import com.group12.miata.logic.vehicles.Lane;
+import com.group12.miata.logic.vehicles.Vehicle;
+import com.group12.miata.logic.vehicles.VehicleSpecs;
+
+import java.util.List;
+import java.util.Map;
+
 public interface GameUiController {
     int getMapWidth();
     int getMapHeight();
@@ -44,4 +51,20 @@ public interface GameUiController {
     boolean isFreightStopAt(int x, int y);
     int getBusStopCount();
     int getFreightStopCount();
+
+    // ── Garages ──────────────────────────────────────────────────────────────
+    int getGarageCost();
+    UiBuildResult placeGarage(int x, int y);
+    boolean isGarageAt(int x, int y);
+
+    // ── Fleet / Dealership ───────────────────────────────────────────────────
+    /** All available vehicle models with name, type and price. */
+    List<VehicleSpecs> getAvailableModels();
+    /**
+     * Buy the named model and spawn it at the given garage.
+     * Deducts cost from economy. Returns ERROR_INSUFFICIENT_FUNDS or ERROR_UNKNOWN on failure.
+     */
+    UiBuildResult buyAndSpawnVehicle(String modelName, int garageX, int garageY);
+    /** Returns current vehicle positions for rendering — map of Lane → Vehicle. */
+    Map<Lane, Vehicle> getActiveVehicles();
 }

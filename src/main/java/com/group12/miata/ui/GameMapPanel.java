@@ -1,14 +1,20 @@
 package com.group12.miata.ui;
 
+import com.group12.miata.logic.vehicles.Lane;
+import com.group12.miata.logic.vehicles.Vehicle;
+import com.group12.miata.logic.vehicles.VehicleType;
+
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.function.BiConsumer;
 
@@ -98,6 +104,7 @@ public class GameMapPanel extends JPanel {
             case PLACE_TRAFFIC_LIGHT -> handlePlaceTrafficLightClick(x, y);
             case PLACE_BUS_STOP -> handlePlaceStopClick(x, y, false);
             case PLACE_FREIGHT_STOP -> handlePlaceStopClick(x, y, true);
+            case PLACE_GARAGE -> handlePlaceGarageClick(x, y);
         }
 
         hudRefresh.run();
@@ -179,6 +186,20 @@ public class GameMapPanel extends JPanel {
         }
         showBuildPopup(result, x, y);
         selectedTilePanel.setTile(controller.getTileAt(x, y));
+    }
+
+    private void handlePlaceGarageClick(int x, int y) {
+        UiBuildResult result = controller.placeGarage(x, y);
+        if (result == UiBuildResult.SUCCESS) {
+            statusLabel.setText("🏠  Garage built at (" + x + "," + y + "). Open Dealership to buy vehicles.");
+            showBuildPopup(result, x, y);
+            selectedTilePanel.setTile(controller.getTileAt(x, y));
+            // Immediately open dealership dialog so player can buy a vehicle
+            if (mainWindow != null) mainWindow.showDealershipDialog(x, y);
+        } else {
+            statusLabel.setText(toFriendlyMessage(result, x, y));
+            showBuildPopup(result, x, y);
+        }
     }
 
     // ── Hover preview ─────────────────────────────────────────────────────────
@@ -296,6 +317,7 @@ public class GameMapPanel extends JPanel {
             case FOREST       -> shiftColor(terrainTone(x, y), -18, 14, -22);
             case BUS_STOP     -> shiftColor(terrainTone(x, y), 8, 8, 8);   // road-like base
             case FREIGHT_STOP -> shiftColor(terrainTone(x, y), 8, 8, 8);
+            case GARAGE       -> shiftColor(terrainTone(x, y), 8, 8, 8);
         };
 
         g2.setColor(base);
@@ -378,6 +400,17 @@ public class GameMapPanel extends JPanel {
                 g2.setColor(Color.WHITE);
                 g2.setFont(new Font("Dialog", Font.BOLD, 7));
                 g2.drawString("FRT", px + 5, py + 10);
+            }
+            case GARAGE -> {
+                // Road-like base + brown garage building icon
+                paintRoad(g2, x, y, px, py);
+                g2.setColor(new Color(140, 90, 40, 220));
+                g2.fillRect(px + 3, py + 5, TILE_SIZE - 6, TILE_SIZE - 8);
+                g2.setColor(new Color(100, 65, 25));
+                g2.fillRect(px + 6, py + 5, TILE_SIZE - 12, 3); // roof ridge
+                g2.setColor(Color.WHITE);
+                g2.setFont(new Font("Dialog", Font.BOLD, 7));
+                g2.drawString("GRG", px + 5, py + 14);
             }
         }
     }
@@ -582,21 +615,46 @@ public class GameMapPanel extends JPanel {
     }
 
     private void paintTraffic(Graphics2D g2) {
-        for (TrafficDot dot : trafficDots) {
-            float drawX = (dot.x + 0.5f + dot.dx * dot.progress) * TILE_SIZE;
-            float drawY = (dot.y + 0.5f + dot.dy * dot.progress) * TILE_SIZE;
+        Map<Lane, Vehicle> vehicles = controller.getActiveVehicles();
+        if (vehicles == null || vehicles.isEmpty()) return;
+
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        for (Map.Entry<Lane, Vehicle> entry : vehicles.entrySet()) {
+            Lane lane = entry.getKey();
+            Vehicle v  = entry.getValue();
+
+            int px = lane.x() * TILE_SIZE + TILE_SIZE / 2;
+            int py = lane.y() * TILE_SIZE + TILE_SIZE / 2;
+
+            // Pick colour + size by vehicle type
+            Color body;
+            int w, h;
+            switch (v.getType()) {
+                case BUS   -> { body = new Color(30, 100, 220);  w = 7; h = 5; }
+                case TRUCK -> { body = new Color(180, 100, 30);  w = 6; h = 4; }
+                default    -> { body = new Color(240, 200, 40);  w = 5; h = 4; }  // CAR
+            }
+
+            // Rotate bounding box to match direction of travel
+            boolean horizontal = switch (lane.direction()) {
+                case EAST, WEST -> true;
+                default         -> false;
+            };
+            int rw = horizontal ? w : h;
+            int rh = horizontal ? h : w;
 
             // Shadow
-            g2.setColor(new Color(0, 0, 0, 100));
-            g2.fillOval(Math.round(drawX) - 3, Math.round(drawY) - 3, 6, 6);
-            
-            // Vehicle body
-            g2.setColor(dot.color);
-            g2.fillOval(Math.round(drawX) - 2, Math.round(drawY) - 2, 4, 4);
-            
-            // Highlight for depth
-            g2.setColor(new Color(255, 255, 255, 80));
-            g2.fillOval(Math.round(drawX) - 1, Math.round(drawY) - 1, 2, 2);
+            g2.setColor(new Color(0, 0, 0, 90));
+            g2.fillRoundRect(px - rw / 2 + 1, py - rh / 2 + 1, rw, rh, 2, 2);
+
+            // Body
+            g2.setColor(body);
+            g2.fillRoundRect(px - rw / 2, py - rh / 2, rw, rh, 2, 2);
+
+            // Highlight
+            g2.setColor(new Color(255, 255, 255, 90));
+            g2.fillOval(px - rw / 2 + 1, py - rh / 2 + 1, rw / 2, rh / 2);
         }
     }
 

@@ -7,5 +7,6 @@ public enum UiTileType {
     INDUSTRY,
     FOREST,
     BUS_STOP,
-    FREIGHT_STOP
+    FREIGHT_STOP,
+    GARAGE
 }
