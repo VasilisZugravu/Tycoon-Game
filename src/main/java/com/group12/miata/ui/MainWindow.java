@@ -257,6 +257,7 @@ public class MainWindow extends JFrame {
         toolbar.add(economyButton);
 
         selectedTilePanel = new SelectedTilePanel();
+        selectedTilePanel.setController(controller);
         statusLabel = new JLabel(" ⚙  Ready to build — select a tool from the toolbar.");
         statusLabel.setBorder(new EmptyBorder(7, 14, 7, 14));
         statusLabel.setForeground(MUTED);

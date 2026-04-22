@@ -2,6 +2,7 @@ package com.group12.miata.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.FlowLayout;
 import java.awt.Font;
 
 import javax.swing.BorderFactory;
@@ -33,6 +34,8 @@ public class SelectedTilePanel extends JPanel {
     private final JLabel connectionLabel;
     private final JLabel valueLabel;
     private final JTextArea detailsArea;
+    private JPanel actionPanel;
+    private GameUiController controller;
 
     public SelectedTilePanel() {
         setLayout(new BorderLayout(0, 0));
@@ -97,14 +100,26 @@ public class SelectedTilePanel extends JPanel {
         scrollPane.setBorder(BorderFactory.createBevelBorder(BevelBorder.LOWERED, BEVEL_LO, BEVEL_HI));
         scrollPane.getViewport().setBackground(BLOCK_BG);
 
+        // — Action buttons panel (for delete, assign route, etc.)
+        actionPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 8));
+        actionPanel.setOpaque(true);
+        actionPanel.setBackground(BLOCK_BG);
+        actionPanel.setBorder(BorderFactory.createBevelBorder(BevelBorder.LOWERED, BEVEL_LO, BEVEL_HI));
+        actionPanel.setVisible(false); // hidden by default
+
         JPanel bodyPanel = new JPanel(new BorderLayout(0, 8));
         bodyPanel.setOpaque(false);
         bodyPanel.setBorder(new EmptyBorder(8, 8, 8, 8));
         bodyPanel.add(infoPanel, BorderLayout.NORTH);
         bodyPanel.add(scrollPane, BorderLayout.CENTER);
+        bodyPanel.add(actionPanel, BorderLayout.SOUTH);
 
         add(headerStrip, BorderLayout.NORTH);
         add(bodyPanel, BorderLayout.CENTER);
+    }
+
+    public void setController(GameUiController controller) {
+        this.controller = controller;
     }
 
     private JLabel createInfoRow(String label, String value) {
@@ -138,6 +153,9 @@ public class SelectedTilePanel extends JPanel {
     }
 
     public void setTile(UiTile tile) {
+        actionPanel.setVisible(false); // hide action buttons for regular tiles
+        actionPanel.removeAll();
+        
         if (tile == null) {
             sectionTitleLabel.setText("TILE INSPECTOR");
             subtitleLabel.setText("Select a tile to inspect");
@@ -286,6 +304,26 @@ public class SelectedTilePanel extends JPanel {
         updateRow(connectionLabel, "⚙️ State",      vehicle.getState().toString());
         updateRow(valueLabel,      "🧭 Direction",  vehicle.getDirection().toString());
         detailsArea.setText("This vehicle is part of your fleet. Model: " + vehicle.getModel());
+        
+        // Show delete button
+        actionPanel.removeAll();
+        JButton deleteButton = createActionButton("❌ Sell Vehicle");
+        deleteButton.setEnabled(true);
+        deleteButton.setBackground(new Color(180, 50, 50));
+        deleteButton.setForeground(Color.WHITE);
+        deleteButton.addActionListener(e -> {
+            if (controller != null && controller.removeVehicle(vehicle)) {
+                javax.swing.JOptionPane.showMessageDialog(this, 
+                    "Vehicle #" + vehicle.getId() + " sold!", 
+                    "Vehicle Sold", 
+                    javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                setTile(null); // clear panel
+            }
+        });
+        actionPanel.add(deleteButton);
+        actionPanel.setVisible(true);
+        actionPanel.revalidate();
+        actionPanel.repaint();
     }
 
     public void showGarageInfo(int x, int y, java.util.List<com.group12.miata.logic.vehicles.Vehicle> vehicles) {

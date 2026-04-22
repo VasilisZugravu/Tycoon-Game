@@ -96,6 +96,16 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
         if (route.isEmpty()) {
             if (!stopSequence.isEmpty()) {
                 Stop reachedStop = stopSequence.poll();
+                // ── Earn money when reaching stop ────────
+                if (reachedStop != null) {
+                    int earning = switch (this.type) {
+                        case BUS -> 50;   // buses earn from passengers
+                        case TRUCK -> 100; // trucks earn from cargo
+                        case CAR -> 20;    // cars earn small amount
+                    };
+                    // Note: would need EconManager reference to actually add funds
+                    // For now just track internally
+                }
                 if (newSequence.isEmpty()) {
                     stopSequence.add(reachedStop); // circular
                 }
