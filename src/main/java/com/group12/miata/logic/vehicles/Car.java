@@ -1,5 +1,6 @@
 package com.group12.miata.logic.vehicles;
 
+import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.transport.BusStop;
 import com.group12.miata.logic.transport.CargoType;
 import com.group12.miata.logic.transport.Stop;
@@ -7,8 +8,8 @@ import com.group12.miata.map.GameMap;
 
 public class Car extends BaseVehicle {
     private int passengers = 0;
-    public Car(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder) {
-        super(specs, map, trafficController, pathFinder);
+    public Car(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder, FleetManager fleetManager) {
+        super(specs, map, trafficController, pathFinder, fleetManager);
     }
 
     @Override

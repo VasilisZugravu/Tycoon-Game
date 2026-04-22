@@ -1,6 +1,7 @@
 package com.group12.miata.logic.garage;
 
 import com.group12.miata.engine.Direction;
+import com.group12.miata.logic.economy.Econ;
 import com.group12.miata.logic.vehicles.Lane;
 import com.group12.miata.logic.vehicles.Vehicle;
 import com.group12.miata.map.GameMap;
@@ -12,16 +13,16 @@ public class GarageClass implements Garage{
     private boolean roadAccess;
     private final int x;
     private final int y;
-    private final int capacity = 3; // 3 free slots per garage
 
     private final Direction direction;
     private final Lane entrance;
     private final GameMap map;
+    private final Econ economy;
 
-    private Queue<Vehicle> waitingVehicles = new ArrayDeque<>();
+    private final Queue<Vehicle> waitingVehicles = new ArrayDeque<>();
     private Vehicle currentVehicle;
 
-    public GarageClass(int x, int y, Direction direction, GameMap map) {
+    public GarageClass(int x, int y, Direction direction, GameMap map, Econ economy) {
         this.x = x;
         this.y = y;
         this.direction = direction;
@@ -29,13 +30,9 @@ public class GarageClass implements Garage{
         this.entrance = new Lane(x, y, direction);
 
         this.map = map;
+        this.economy = economy;
 
-        if (map.isRoad(x, y) && !map.isCrossroad(x, y)) {
-            roadAccess = true;
-        }
-        else {
-            roadAccess = false;
-        }
+        roadAccess = map.isRoad(x, y) && !map.isCrossroad(x, y);
     }
 
     @Override
@@ -46,6 +43,7 @@ public class GarageClass implements Garage{
 
         if (currentVehicle == null) {
             currentVehicle = vehicle;
+            incurCharges();
         }
         else {
             waitingVehicles.offer(vehicle);
@@ -64,9 +62,24 @@ public class GarageClass implements Garage{
         }
         else {
             currentVehicle = waitingVehicles.poll();
+            incurCharges();
         }
         return true;
 
+    }
+
+    private void incurCharges() {
+        int byType = switch (currentVehicle.getType()) {
+            case CAR -> 80;
+            case TRUCK -> 140;
+            case BUS -> 170;
+        };
+
+        long age = currentVehicle.getAge();
+        int ageSurcharge = (int) Math.min(150, age / 40); // Cap it at 150 to avoid overcharging
+        int serviceCost = byType + ageSurcharge;
+
+        economy.mandatoryCharge(serviceCost);
     }
 
     @Override
@@ -91,12 +104,7 @@ public class GarageClass implements Garage{
 
     @Override
     public boolean hasAccess (){
-        if (map.isRoad(x, y) && !map.isCrossroad(x, y)) {
-            roadAccess = true;
-        }
-        else {
-            roadAccess = false;
-        }
+        roadAccess = map.isRoad(x, y) && !map.isCrossroad(x, y);
         return roadAccess;
     }
 }

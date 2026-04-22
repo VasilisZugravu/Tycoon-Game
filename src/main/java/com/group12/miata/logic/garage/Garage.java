@@ -1,5 +1,4 @@
 package com.group12.miata.logic.garage;
-
 import com.group12.miata.logic.vehicles.Lane;
 import com.group12.miata.logic.vehicles.Vehicle;
 

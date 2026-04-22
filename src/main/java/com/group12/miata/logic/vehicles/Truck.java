@@ -1,5 +1,6 @@
 package com.group12.miata.logic.vehicles;
 
+import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.transport.*;
 import com.group12.miata.map.GameMap;
 
@@ -7,8 +8,8 @@ public class Truck extends BaseVehicle {
     private FreightType freightCarrying;
     private int fillLevel;
 
-    public Truck(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder) {
-        super(specs, map, trafficController, pathFinder);
+    public Truck(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder, FleetManager fleetManager) {
+        super(specs, map, trafficController, pathFinder, fleetManager);
     }
 
     @Override

@@ -8,19 +8,21 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.List;
 
-public class TrafficController {
+public class TrafficController implements TrafficService{
     private final Map<Lane, Vehicle> laneMap = new HashMap<>();
-    private VehicleTrafficControl trafficLights;
+    private final VehicleTrafficControl trafficLights;
 
     public TrafficController(VehicleTrafficControl trafficLights) {
         this.trafficLights = trafficLights;
     }
 
     // Functions on the Hashmap
+    @Override
     public void addVehicle(Vehicle vehicle, Lane spawnpoint) {
         laneMap.put(spawnpoint, vehicle);
     }
 
+    @Override
     public void removeVehicle(Vehicle vehicle) {
         laneMap.remove(vehicle.getCurrentPosition());
     }
@@ -30,12 +32,14 @@ public class TrafficController {
         laneMap.put(updated, vehicle);
     }
 
+    @Override
     public Vehicle getVehicle(Lane lane) {
         return laneMap.get(lane);
         // null means the lane is empty
     }
 
-    public Map<Lane, Vehicle> getAllVehs() {
+    @Override
+    public Map<Lane, Vehicle> getAllDrivingVehs() {
         return Map.copyOf(laneMap);
     }
 

@@ -6,5 +6,6 @@ public enum VehicleState {
     WAIT,
     BLOCKED,
     AT_STOP,
-    MAINTENANCE
+    MAINTENANCE,
+    REPAIRING
 }
