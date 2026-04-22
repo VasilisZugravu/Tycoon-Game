@@ -63,6 +63,8 @@ public class MainWindow extends JFrame {
     private final JLabel populationLabel;
     private final JLabel dateLabel;
     private final JLabel incomeLabel;
+    private final JLabel vehicleLabel;
+    private final JLabel garageLabel;
     private final JLabel tickLabel;
     private final JLabel speedLabel;
     private final JLabel buildCostLabel;
@@ -151,6 +153,8 @@ public class MainWindow extends JFrame {
         populationLabel = createHudCard("Population");
         dateLabel       = createHudCard("Date");
         incomeLabel     = createHudCard("Income/mo");
+        vehicleLabel    = createHudCard("Vehicles");
+        garageLabel     = createHudCard("Garages");
         tickLabel       = createHudCard("Tick");
         speedLabel      = createHudCard("Speed");
         buildCostLabel  = createHudMetaChip("");
@@ -159,6 +163,8 @@ public class MainWindow extends JFrame {
         hudPanel.add(wrapHudCard("POPULATION", populationLabel));
         hudPanel.add(wrapHudCard("DATE",       dateLabel));
         hudPanel.add(wrapHudCard("INCOME/MO",  incomeLabel));
+        hudPanel.add(wrapHudCard("🚗",         vehicleLabel));
+        hudPanel.add(wrapHudCard("🏠",         garageLabel));
         hudPanel.add(wrapHudCard("TICK",       tickLabel));
         hudPanel.add(wrapHudCard("SPEED",      speedLabel));
         hudPanel.add(buildCostLabel);
@@ -397,6 +403,8 @@ public class MainWindow extends JFrame {
         dateLabel.setText(controller.getDisplayDate());
         incomeLabel.setText("+" + formatCurrency(controller.getMonthlyIncome()));
         incomeLabel.setForeground(INCOME);
+        vehicleLabel.setText(String.valueOf(controller.getVehicleCount()));
+        garageLabel.setText(String.valueOf(controller.getGarageCount()));
         tickLabel.setText(String.valueOf(controller.getTickCount()));
         tickLabel.setForeground(controller.getCurrentSpeed() == UiSpeed.PAUSED ? SOFT : ACTIVE);
         speedLabel.setText(controller.getSpeedLabel());

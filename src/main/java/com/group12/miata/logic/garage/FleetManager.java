@@ -116,4 +116,62 @@ public class FleetManager {
     public Map<Lane, Vehicle> getAllVehicles() {
         return trafficController.getAllVehs();
     }
+
+    /** Find a vehicle at the given tile (any direction). */
+    public BaseVehicle getVehicleAt(int x, int y) {
+        Map<Lane, Vehicle> all = trafficController.getAllVehs();
+        for (Map.Entry<Lane, Vehicle> entry : all.entrySet()) {
+            Lane lane = entry.getKey();
+            if (lane.x() == x && lane.y() == y) {
+                return (BaseVehicle) entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    /** Get all vehicles owned by the garage at (x,y). */
+    public List<BaseVehicle> getGarageVehicles(int x, int y) {
+        for (GarageImpl g : garages) {
+            if (g.getX() == x && g.getY() == y) {
+                List<BaseVehicle> result = new ArrayList<>();
+                for (Vehicle v : g.getVehicles()) {
+                    if (v instanceof BaseVehicle) result.add((BaseVehicle) v);
+                }
+                return result;
+            }
+        }
+        return Collections.emptyList();
+    }
+
+    /** Remove/sell a vehicle. Unregisters from engine and removes from garage. */
+    public boolean removeVehicle(BaseVehicle vehicle) {
+        if (vehicle == null) return false;
+        engine.unregisterTickable(vehicle);
+        vehicles.remove(vehicle);
+        // Remove from TrafficController laneMap
+        Map<Lane, Vehicle> all = trafficController.getAllVehs();
+        Lane toRemove = null;
+        for (Map.Entry<Lane, Vehicle> entry : all.entrySet()) {
+            if (entry.getValue() == vehicle) {
+                toRemove = entry.getKey();
+                break;
+            }
+        }
+        if (toRemove != null) {
+            trafficController.unregisterVehicle(toRemove);
+        }
+        // Remove from garage
+        for (GarageImpl g : garages) {
+            g.getVehicles().remove(vehicle);
+        }
+        return true;
+    }
+
+    public int getVehicleCount() {
+        return vehicles.size();
+    }
+
+    public int getGarageCount() {
+        return garages.size();
+    }
 }

@@ -67,4 +67,15 @@ public interface GameUiController {
     UiBuildResult buyAndSpawnVehicle(String modelName, int garageX, int garageY);
     /** Returns current vehicle positions for rendering — map of Lane → Vehicle. */
     Map<Lane, Vehicle> getActiveVehicles();
+    
+    /** Find the vehicle at the given tile position (any direction). Returns null if none. */
+    Vehicle getVehicleAt(int x, int y);
+    /** Get all vehicles owned by the garage at (x,y). Returns empty list if no garage. */
+    List<Vehicle> getGarageVehicles(int x, int y);
+    /** Remove/sell a vehicle. Returns true if successful. */
+    boolean removeVehicle(Vehicle vehicle);
+    /** Get total vehicle count across all garages. */
+    int getVehicleCount();
+    /** Get total garage count. */
+    int getGarageCount();
 }

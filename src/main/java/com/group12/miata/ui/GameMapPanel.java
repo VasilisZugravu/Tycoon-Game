@@ -112,11 +112,23 @@ public class GameMapPanel extends JPanel {
 
     private void handleInspectClick(int x, int y) {
         UiTile tile = controller.getTileAt(x, y);
+        
+        // Check if clicking a vehicle first
+        com.group12.miata.logic.vehicles.Vehicle vehicle = controller.getVehicleAt(x, y);
+        if (vehicle != null) {
+            selectedTilePanel.showVehicleInfo(vehicle);
+            statusLabel.setText("Selected vehicle #" + vehicle.getId() + " at (" + x + "," + y + ")");
+            return;
+        }
+
+        // Then check tile-specific handlers
         selectedTilePanel.setTile(tile);
 
         if (controller.isTrafficLightAt(x, y) && mainWindow != null) {
             mainWindow.showTrafficLightEditDialog(x, y);
         } else if (tile.getType() == UiTileType.GARAGE && mainWindow != null) {
+            java.util.List<com.group12.miata.logic.vehicles.Vehicle> vehicles = controller.getGarageVehicles(x, y);
+            selectedTilePanel.showGarageInfo(x, y, vehicles);
             statusLabel.setText("Garage at (" + x + "," + y + ") — opening dealership.");
             mainWindow.showDealershipDialog(x, y);
         } else {

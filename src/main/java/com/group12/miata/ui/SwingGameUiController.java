@@ -1,5 +1,6 @@
 package com.group12.miata.ui;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -300,5 +301,31 @@ public class SwingGameUiController implements GameUiController {
     @Override
     public Map<Lane, Vehicle> getActiveVehicles() {
         return fleetManager.getAllVehicles();
+    }
+
+    @Override
+    public Vehicle getVehicleAt(int x, int y) {
+        return fleetManager.getVehicleAt(x, y);
+    }
+
+    @Override
+    public List<Vehicle> getGarageVehicles(int x, int y) {
+        return new ArrayList<>(fleetManager.getGarageVehicles(x, y));
+    }
+
+    @Override
+    public boolean removeVehicle(Vehicle vehicle) {
+        if (!(vehicle instanceof com.group12.miata.logic.vehicles.BaseVehicle)) return false;
+        return fleetManager.removeVehicle((com.group12.miata.logic.vehicles.BaseVehicle) vehicle);
+    }
+
+    @Override
+    public int getVehicleCount() {
+        return fleetManager.getVehicleCount();
+    }
+
+    @Override
+    public int getGarageCount() {
+        return fleetManager.getGarageCount();
     }
 }

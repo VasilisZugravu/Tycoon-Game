@@ -30,6 +30,11 @@ public class TrafficController {
         laneMap.remove(vehicle.getCurrentPosition());
     }
 
+    /** Public method to remove a vehicle by its current lane. Used by FleetManager when selling. */
+    public void unregisterVehicle(Lane lane) {
+        laneMap.remove(lane);
+    }
+
     protected void updatePosition(Lane old, Lane updated, Vehicle vehicle) {
         laneMap.remove(old);
         laneMap.put(updated, vehicle);

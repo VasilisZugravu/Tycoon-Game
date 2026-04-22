@@ -273,4 +273,39 @@ public class SelectedTilePanel extends JPanel {
         }
         return "LOCAL ZONE";
     }
+
+    // ── Vehicle / Garage display ──────────────────────────────────────────────
+
+    public void showVehicleInfo(com.group12.miata.logic.vehicles.Vehicle vehicle) {
+        if (vehicle == null) return;
+        sectionTitleLabel.setText("VEHICLE #" + vehicle.getId());
+        subtitleLabel.setText(vehicle.getType() + " - " + vehicle.getModel());
+        updateRow(coordLabel,      "📍 Location",   "(" + vehicle.getCurrentPosition().x() + ", " + vehicle.getCurrentPosition().y() + ")");
+        updateRow(typeLabel,       "🚗 Type",       vehicle.getType().toString());
+        updateRow(buildableLabel,  "📦 Capacity",   String.valueOf(vehicle.getCapacity()));
+        updateRow(connectionLabel, "⚙️ State",      vehicle.getState().toString());
+        updateRow(valueLabel,      "🧭 Direction",  vehicle.getDirection().toString());
+        detailsArea.setText("This vehicle is part of your fleet. Model: " + vehicle.getModel());
+    }
+
+    public void showGarageInfo(int x, int y, java.util.List<com.group12.miata.logic.vehicles.Vehicle> vehicles) {
+        sectionTitleLabel.setText("GARAGE");
+        subtitleLabel.setText("Vehicle depot at (" + x + "," + y + ")");
+        updateRow(coordLabel,      "📍 Location",   "(" + x + ", " + y + ")");
+        updateRow(typeLabel,       "🏠 Type",       "Garage");
+        updateRow(buildableLabel,  "🚗 Vehicles",   String.valueOf(vehicles.size()));
+        updateRow(connectionLabel, "💰 Value",     "$500");
+        updateRow(valueLabel,      "🔧 Status",    vehicles.isEmpty() ? "Empty" : "Active");
+        StringBuilder sb = new StringBuilder("Owned vehicles:\n");
+        if (vehicles.isEmpty()) {
+            sb.append("No vehicles yet. Click to buy one!");
+        } else {
+            for (com.group12.miata.logic.vehicles.Vehicle v : vehicles) {
+                sb.append("• #").append(v.getId()).append(" ")
+                  .append(v.getType()).append(" - ")
+                  .append(v.getModel()).append("\n");
+            }
+        }
+        detailsArea.setText(sb.toString());
+    }
 }
