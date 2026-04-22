@@ -86,6 +86,8 @@ public class GameMapPanel extends JPanel {
             case INSPECT -> handleInspectClick(x, y);
             case BUILD_ROAD -> handleBuildRoadClick(x, y);
             case PLACE_TRAFFIC_LIGHT -> handlePlaceTrafficLightClick(x, y);
+            case PLACE_BUS_STOP -> handlePlaceStopClick(x, y, false);
+            case PLACE_FREIGHT_STOP -> handlePlaceStopClick(x, y, true);
         }
 
         hudRefresh.run();
@@ -152,6 +154,19 @@ public class GameMapPanel extends JPanel {
 
         UiBuildResult result = controller.placeTrafficLight(x, y, duration);
         statusLabel.setText(toFriendlyMessage(result, x, y));
+        showBuildPopup(result, x, y);
+        selectedTilePanel.setTile(controller.getTileAt(x, y));
+    }
+
+    private void handlePlaceStopClick(int x, int y, boolean isFreight) {
+        UiBuildResult result = isFreight ? controller.placeFreightStop(x, y) : controller.placeBusStop(x, y);
+        String icon = isFreight ? "📦" : "🚌";
+        String name = isFreight ? "Freight Stop" : "Bus Stop";
+        if (result == UiBuildResult.SUCCESS) {
+            statusLabel.setText(icon + "  " + name + " placed at (" + x + "," + y + ").");
+        } else {
+            statusLabel.setText(toFriendlyMessage(result, x, y));
+        }
         showBuildPopup(result, x, y);
         selectedTilePanel.setTile(controller.getTileAt(x, y));
     }
@@ -264,11 +279,13 @@ public class GameMapPanel extends JPanel {
 
     private void paintBaseTile(Graphics2D g2, UiTile tile, int x, int y, int px, int py) {
         Color base = switch (tile.getType()) {
-            case EMPTY   -> terrainTone(x, y);
-            case ROAD    -> shiftColor(terrainTone(x, y), 8, 8, 8);
-            case CITY    -> shiftColor(terrainTone(x, y), -4, 10, 18);
-            case INDUSTRY -> shiftColor(terrainTone(x, y), 34, 18, -18);
-            case FOREST  -> shiftColor(terrainTone(x, y), -18, 14, -22);
+            case EMPTY        -> terrainTone(x, y);
+            case ROAD         -> shiftColor(terrainTone(x, y), 8, 8, 8);
+            case CITY         -> shiftColor(terrainTone(x, y), -4, 10, 18);
+            case INDUSTRY     -> shiftColor(terrainTone(x, y), 34, 18, -18);
+            case FOREST       -> shiftColor(terrainTone(x, y), -18, 14, -22);
+            case BUS_STOP     -> shiftColor(terrainTone(x, y), 8, 8, 8);   // road-like base
+            case FREIGHT_STOP -> shiftColor(terrainTone(x, y), 8, 8, 8);
         };
 
         g2.setColor(base);
@@ -334,6 +351,24 @@ public class GameMapPanel extends JPanel {
                 g2.fillRect(px + 8, py + 12, 1, 1);
             }
             case FOREST -> paintForest(g2, x, y, px, py);
+            case BUS_STOP -> {
+                // Road-like base + blue shelter icon
+                paintRoad(g2, x, y, px, py);
+                g2.setColor(new Color(40, 120, 220, 200));
+                g2.fillRoundRect(px + 3, py + 3, TILE_SIZE - 6, 8, 4, 4);
+                g2.setColor(Color.WHITE);
+                g2.setFont(new Font("Dialog", Font.BOLD, 7));
+                g2.drawString("BUS", px + 5, py + 10);
+            }
+            case FREIGHT_STOP -> {
+                // Road-like base + orange freight icon
+                paintRoad(g2, x, y, px, py);
+                g2.setColor(new Color(210, 120, 20, 200));
+                g2.fillRoundRect(px + 3, py + 3, TILE_SIZE - 6, 8, 4, 4);
+                g2.setColor(Color.WHITE);
+                g2.setFont(new Font("Dialog", Font.BOLD, 7));
+                g2.drawString("FRT", px + 5, py + 10);
+            }
         }
     }
 

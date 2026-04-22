@@ -33,6 +33,7 @@ import javax.swing.border.EmptyBorder;
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.map.GameMap;
 
 public class MainWindow extends JFrame {
@@ -72,6 +73,8 @@ public class MainWindow extends JFrame {
     private final JButton inspectButton;
     private final JButton buildRoadButton;
     private final JButton trafficLightButton;
+    private final JButton busStopButton;
+    private final JButton freightStopButton;
     private final JButton bulldozeButton;
     private final JButton trafficButton;
     private final JButton economyButton;
@@ -91,8 +94,8 @@ public class MainWindow extends JFrame {
     private UiMode currentMode = UiMode.INSPECT;
 
     public MainWindow(GameEngine engine, GameMap map, EconManager economy,
-                      TrafficLightManager trafficLightManager) {
-        this.controller = new SwingGameUiController(engine, map, economy, trafficLightManager);
+                      TrafficLightManager trafficLightManager, StopManager stopManager) {
+        this.controller = new SwingGameUiController(engine, map, economy, trafficLightManager, stopManager);
         this.objectiveGoal = new ConnectionGoal(
                 "Northport",
                 new Zone(20, 22, 10, 12),
@@ -178,12 +181,16 @@ public class MainWindow extends JFrame {
         inspectButton      = createToolButton("🔍 Inspect");
         buildRoadButton    = createToolButton("🛤 Road");
         trafficLightButton = createToolButton("🚦 T-Light");
+        busStopButton      = createToolButton("🚌 Bus Stop");
+        freightStopButton  = createToolButton("📦 Freight");
         bulldozeButton     = createToolButton("💣 Bulldoze");
-        trafficButton      = createToolButton("� Traffic");
-        economyButton      = createToolButton("� Economy");
+        trafficButton      = createToolButton("🚗 Traffic");
+        economyButton      = createToolButton("💰 Economy");
         inspectButton.setToolTipText("Inspect tiles and review local information.");
         buildRoadButton.setToolTipText("Build roads to connect cities and industry.");
         trafficLightButton.setToolTipText("Place a traffic light on a crossroads ($500).");
+        busStopButton.setToolTipText("Place a bus stop for passenger transport ($300).");
+        freightStopButton.setToolTipText("Place a freight stop for cargo transport ($500).");
         bulldozeButton.setToolTipText("Planned: remove placed infrastructure.");
         trafficButton.setToolTipText("Planned: monitor traffic flow.");
         economyButton.setToolTipText("Planned: review finances and demand.");
@@ -211,6 +218,10 @@ public class MainWindow extends JFrame {
         toolbar.add(buildRoadButton);
         toolbar.add(Box.createVerticalStrut(6));
         toolbar.add(trafficLightButton);
+        toolbar.add(Box.createVerticalStrut(6));
+        toolbar.add(busStopButton);
+        toolbar.add(Box.createVerticalStrut(6));
+        toolbar.add(freightStopButton);
         toolbar.add(Box.createVerticalStrut(6));
         toolbar.add(bulldozeButton);
         toolbar.add(Box.createVerticalStrut(14));
@@ -332,6 +343,8 @@ public class MainWindow extends JFrame {
         inspectButton.addActionListener(e -> setMode(UiMode.INSPECT));
         buildRoadButton.addActionListener(e -> setMode(UiMode.BUILD_ROAD));
         trafficLightButton.addActionListener(e -> setMode(UiMode.PLACE_TRAFFIC_LIGHT));
+        busStopButton.addActionListener(e -> setMode(UiMode.PLACE_BUS_STOP));
+        freightStopButton.addActionListener(e -> setMode(UiMode.PLACE_FREIGHT_STOP));
 
         pauseButton.addActionListener(e -> { controller.setSpeed(UiSpeed.PAUSED);    refreshSpeedState(); showStatusMessage("⏸  Simulation paused."); });
         normalButton.addActionListener(e -> { controller.setSpeed(UiSpeed.NORMAL);   refreshSpeedState(); showStatusMessage("▶  Speed: Normal."); });
@@ -346,6 +359,8 @@ public class MainWindow extends JFrame {
             case INSPECT             -> { setActiveToolButton(inspectButton);      showStatusMessage("🔍  Inspect mode — click any tile."); }
             case BUILD_ROAD          -> { setActiveToolButton(buildRoadButton);    showStatusMessage("🛤  Road mode — click empty tiles to build. Cost: " + formatCurrency(controller.getRoadBuildCost()) + " each."); }
             case PLACE_TRAFFIC_LIGHT -> { setActiveToolButton(trafficLightButton); showStatusMessage("🚦  Traffic Light mode — click a crossroads to place. Cost: " + formatCurrency(controller.getTrafficLightCost())); }
+            case PLACE_BUS_STOP      -> { setActiveToolButton(busStopButton);      showStatusMessage("🚌  Bus Stop mode — click any tile to place. Cost: " + formatCurrency(controller.getBusStopCost())); }
+            case PLACE_FREIGHT_STOP  -> { setActiveToolButton(freightStopButton);  showStatusMessage("📦  Freight Stop mode — click any tile to place. Cost: " + formatCurrency(controller.getFreightStopCost())); }
         }
         refreshHud();
     }
@@ -383,6 +398,12 @@ public class MainWindow extends JFrame {
         } else if (currentMode == UiMode.PLACE_TRAFFIC_LIGHT) {
             String suffix = controller.getFunds() >= controller.getTrafficLightCost() ? "✓ Ready" : "⚠ Low Funds";
             buildCostLabel.setText("  T-Light: " + formatCurrency(controller.getTrafficLightCost()) + "  " + suffix + "  ");
+        } else if (currentMode == UiMode.PLACE_BUS_STOP) {
+            String suffix = controller.getFunds() >= controller.getBusStopCost() ? "✓ Ready" : "⚠ Low Funds";
+            buildCostLabel.setText("  Bus Stop: " + formatCurrency(controller.getBusStopCost()) + "  " + suffix + "  ");
+        } else if (currentMode == UiMode.PLACE_FREIGHT_STOP) {
+            String suffix = controller.getFunds() >= controller.getFreightStopCost() ? "✓ Ready" : "⚠ Low Funds";
+            buildCostLabel.setText("  Freight: " + formatCurrency(controller.getFreightStopCost()) + "  " + suffix + "  ");
         } else {
             buildCostLabel.setText("  Mode: Inspect  ");
         }

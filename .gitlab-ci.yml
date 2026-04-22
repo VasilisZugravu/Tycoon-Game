@@ -1,0 +1,29 @@
+stages:
+  - build
+  - test
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+
+cache:
+  paths:
+    - .m2/repository/
+
+build:
+  stage: build
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn clean compile -q
+  artifacts:
+    paths:
+      - target/classes/
+    expire_in: 1 hour
+
+test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn test-compile -q
+    - java -cp target/classes:target/test-classes com.group12.miata.WiringTest
+  dependencies:
+    - build

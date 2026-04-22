@@ -1,13 +1,16 @@
 package com.group12.miata;
 
 import com.group12.miata.engine.GameEngine;
-import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
-import com.group12.miata.map.BuildResult;
+import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
-import com.group12.miata.ui.*;
+import com.group12.miata.ui.SwingGameUiController;
+import com.group12.miata.ui.UiBuildResult;
+import com.group12.miata.ui.UiSpeed;
+import com.group12.miata.ui.UiTile;
+import com.group12.miata.ui.UiTileType;
 
 /**
  * Headless wiring test — no Swing window opened.
@@ -25,13 +28,14 @@ public class WiringTest {
         engine.setEconomy(economy);
         TrafficLightManager tlm = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(tlm);
+        StopManager stopManager = new StopManager(economy);
 
         // Start the engine thread
         Thread engineThread = new Thread(engine);
         engineThread.setDaemon(true);
         engineThread.start();
 
-        SwingGameUiController ctrl = new SwingGameUiController(engine, map, economy, tlm);
+        SwingGameUiController ctrl = new SwingGameUiController(engine, map, economy, tlm, stopManager);
 
         // ── Test 1: map dimensions come from real GameMap ──────────────────
         check("Map width == 50",  ctrl.getMapWidth()  == 50);
@@ -98,6 +102,27 @@ public class WiringTest {
 
         // ── Test 10: forest extra cost comes from engine ───────────────────
         check("Forest extra cost == 200", ctrl.getForestExtraCost() == 200);
+
+        // ── Tests 11-14: bus/freight stops ─────────────────────────────────
+        check("Bus stop cost == 300",     ctrl.getBusStopCost()     == 300);
+        check("Freight stop cost == 500", ctrl.getFreightStopCost() == 500);
+
+        int fundsBeforeStop = ctrl.getFunds();
+        UiBuildResult busResult = ctrl.placeBusStop(emptyX + 2, emptyY);
+        check("Bus stop placed successfully", busResult == UiBuildResult.SUCCESS);
+        check("Balance deducted $300 for bus stop", ctrl.getFunds() == fundsBeforeStop - 300);
+
+        UiTile stopTile = ctrl.getTileAt(emptyX + 2, emptyY);
+        check("getTileAt returns BUS_STOP after placement", stopTile.getType() == UiTileType.BUS_STOP);
+
+        check("isBusStopAt returns true",  ctrl.isBusStopAt(emptyX + 2, emptyY));
+        check("Stop count incremented",    ctrl.getBusStopCount() == 1);
+
+        UiBuildResult freightResult = ctrl.placeFreightStop(emptyX + 3, emptyY);
+        check("Freight stop placed successfully", freightResult == UiBuildResult.SUCCESS);
+        check("getTileAt returns FREIGHT_STOP", ctrl.getTileAt(emptyX + 3, emptyY).getType() == UiTileType.FREIGHT_STOP);
+        check("isFreightStopAt returns true", ctrl.isFreightStopAt(emptyX + 3, emptyY));
+        check("Freight stop count == 1", ctrl.getFreightStopCount() == 1);
 
         // ── Summary ────────────────────────────────────────────────────────
         engine.stopEngine();

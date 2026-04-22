@@ -159,68 +159,80 @@ public class SelectedTilePanel extends JPanel {
 
     private String getPanelTitle(UiTile tile) {
         return switch (tile.getType()) {
-            case CITY     -> "CITY - " + getNamedLocation(tile.getX(), tile.getY());
-            case INDUSTRY -> "INDUSTRY - " + getNamedLocation(tile.getX(), tile.getY());
-            case ROAD     -> "ROAD SEGMENT";
-            case EMPTY    -> "OPEN LAND";
-            case FOREST   -> "FOREST";
+            case CITY         -> "CITY - " + getNamedLocation(tile.getX(), tile.getY());
+            case INDUSTRY     -> "INDUSTRY - " + getNamedLocation(tile.getX(), tile.getY());
+            case ROAD         -> "ROAD SEGMENT";
+            case EMPTY        -> "OPEN LAND";
+            case FOREST       -> "FOREST";
+            case BUS_STOP     -> "BUS STOP";
+            case FREIGHT_STOP -> "FREIGHT STOP";
         };
     }
 
     private String getSubtitle(UiTile tile) {
         return switch (tile.getType()) {
-            case CITY     -> "Urban center";
-            case INDUSTRY -> "Production site";
-            case ROAD     -> "Connected to network";
-            case EMPTY    -> "Ready for development";
-            case FOREST   -> "Dense woodland";
+            case CITY         -> "Urban center";
+            case INDUSTRY     -> "Production site";
+            case ROAD         -> "Connected to network";
+            case EMPTY        -> "Ready for development";
+            case FOREST       -> "Dense woodland";
+            case BUS_STOP     -> "Passenger transport stop";
+            case FREIGHT_STOP -> "Cargo transport stop";
         };
     }
 
     private String getTypeText(UiTileType type) {
         return switch (type) {
-            case EMPTY    -> "Open terrain";
-            case ROAD     -> "Transport route";
-            case CITY     -> "Urban area";
-            case INDUSTRY -> "Industry";
-            case FOREST   -> "Forest";
+            case EMPTY        -> "Open terrain";
+            case ROAD         -> "Transport route";
+            case CITY         -> "Urban area";
+            case INDUSTRY     -> "Industry";
+            case FOREST       -> "Forest";
+            case BUS_STOP     -> "Bus Stop";
+            case FREIGHT_STOP -> "Freight Stop";
         };
     }
 
     private String getBuildableText(UiTileType type) {
         return switch (type) {
-            case EMPTY, FOREST        -> "Yes (extra cost for forest)";
-            case ROAD, CITY, INDUSTRY -> "No";
+            case EMPTY, FOREST                            -> "Yes (extra cost for forest)";
+            case ROAD, CITY, INDUSTRY, BUS_STOP, FREIGHT_STOP -> "No";
         };
     }
 
     private String getConnectionText(UiTileType type) {
         return switch (type) {
-            case EMPTY    -> "No network";
-            case ROAD     -> "Supports traffic flow";
-            case CITY     -> "Passenger hub";
-            case INDUSTRY -> "Freight demand";
-            case FOREST   -> "No network";
+            case EMPTY        -> "No network";
+            case ROAD         -> "Supports traffic flow";
+            case CITY         -> "Passenger hub";
+            case INDUSTRY     -> "Freight demand";
+            case FOREST       -> "No network";
+            case BUS_STOP     -> "Passenger pickup/dropoff";
+            case FREIGHT_STOP -> "Cargo loading/unloading";
         };
     }
 
     private String getValueText(UiTileType type) {
         return switch (type) {
-            case EMPTY    -> "$100";
-            case ROAD     -> "$240";
-            case CITY     -> "$8,500";
-            case INDUSTRY -> "$12,000";
-            case FOREST   -> "$350 (+ clearing)";
+            case EMPTY        -> "$100";
+            case ROAD         -> "$240";
+            case CITY         -> "$8,500";
+            case INDUSTRY     -> "$12,000";
+            case FOREST       -> "$350 (+ clearing)";
+            case BUS_STOP     -> "$300";
+            case FREIGHT_STOP -> "$500";
         };
     }
 
     private String getDescription(UiTile tile) {
         return switch (tile.getType()) {
-            case EMPTY    -> "Open terrain ready for development. Build options can expand the network from this parcel.";
-            case ROAD     -> "This road segment is part of the transport network and can support future traffic systems.";
-            case CITY     -> "A populated city zone. Generates transport demand, growth pressure, and passenger movement.";
-            case INDUSTRY -> "An industrial site that benefits from reliable road access and future freight links.";
-            case FOREST   -> "Dense forest. A road can be built here but requires clearing costs on top of the standard build fee.";
+            case EMPTY        -> "Open terrain ready for development. Build options can expand the network from this parcel.";
+            case ROAD         -> "This road segment is part of the transport network and can support future traffic systems.";
+            case CITY         -> "A populated city zone. Generates transport demand, growth pressure, and passenger movement.";
+            case INDUSTRY     -> "An industrial site that benefits from reliable road access and future freight links.";
+            case FOREST       -> "Dense forest. A road can be built here but requires clearing costs on top of the standard build fee.";
+            case BUS_STOP     -> "A bus stop for passenger transport. Buses pick up and drop off riders here, generating ticket revenue.";
+            case FREIGHT_STOP -> "A freight stop for cargo transport. Trucks load and unload goods to connect industries and cities.";
         };
     }
 

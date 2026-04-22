@@ -6,6 +6,7 @@ import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.ui.MainWindow;
 
@@ -21,11 +22,12 @@ public class Main {
         engine.setEconomy(economy);
         TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(trafficLightManager);
+        StopManager stopManager = new StopManager(economy);
 
         Thread engineThread = new Thread(engine);
         engineThread.start();
 
-        MainWindow window = new MainWindow(engine, map, economy, trafficLightManager);
+        MainWindow window = new MainWindow(engine, map, economy, trafficLightManager, stopManager);
         window.showWindow();
 
         Scanner scanner = new Scanner(System.in);

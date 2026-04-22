@@ -119,11 +119,13 @@ public class MinimapPanel extends JPanel {
 
     private Color getTileColor(UiTileType type) {
         return switch (type) {
-            case EMPTY    -> new Color(68, 82, 58);
-            case ROAD     -> new Color(172, 164, 148);
-            case CITY     -> new Color(110, 190, 255);
-            case INDUSTRY -> new Color(252, 210, 90);
-            case FOREST   -> new Color(36, 88, 32);
+            case EMPTY        -> new Color(68, 82, 58);
+            case ROAD         -> new Color(172, 164, 148);
+            case CITY         -> new Color(110, 190, 255);
+            case INDUSTRY     -> new Color(252, 210, 90);
+            case FOREST       -> new Color(36, 88, 32);
+            case BUS_STOP     -> new Color(40, 120, 220);
+            case FREIGHT_STOP -> new Color(210, 120, 20);
         };
     }
 }

@@ -33,4 +33,15 @@ public interface GameUiController {
     // ── Forest road payment ──────────────────────────────────────────────────
     int getForestExtraCost();
     UiBuildResult respondToForestRoadPayment(boolean pay);
+
+    // ── Stops (bus & freight) ────────────────────────────────────────────────
+    int getBusStopCost();
+    int getFreightStopCost();
+    UiBuildResult placeBusStop(int x, int y);
+    UiBuildResult placeFreightStop(int x, int y);
+    boolean removeStop(int x, int y);
+    boolean isBusStopAt(int x, int y);
+    boolean isFreightStopAt(int x, int y);
+    int getBusStopCount();
+    int getFreightStopCount();
 }

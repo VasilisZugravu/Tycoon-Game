@@ -6,6 +6,8 @@ import com.group12.miata.engine.TrafficLight;
 import com.group12.miata.engine.TrafficLightBuildResult;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.transport.CargoType;
+import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.IndustryType;
@@ -18,20 +20,25 @@ import com.group12.miata.map.TileType;
  */
 public class SwingGameUiController implements GameUiController {
 
-    private static final int ROAD_BUILD_COST = 100;
+    private static final int ROAD_BUILD_COST        = 100;
+    private static final int BUS_STOP_COST           = 300;
+    private static final int FREIGHT_STOP_COST       = 500;
 
     private final GameEngine          engine;
     private final GameMap             map;
     private final EconManager         economy;
     private final TrafficLightManager trafficLightManager;
+    private final StopManager         stopManager;
 
     public SwingGameUiController(GameEngine engine, GameMap map,
                                  EconManager economy,
-                                 TrafficLightManager trafficLightManager) {
+                                 TrafficLightManager trafficLightManager,
+                                 StopManager stopManager) {
         this.engine              = engine;
         this.map                 = map;
         this.economy             = economy;
         this.trafficLightManager = trafficLightManager;
+        this.stopManager         = stopManager;
     }
 
     // ── Map geometry ──────────────────────────────────────────────────────────
@@ -43,6 +50,11 @@ public class SwingGameUiController implements GameUiController {
         if (!map.isInBounds(x, y))
             return new UiTile(x, y, UiTileType.EMPTY, "Out of bounds", "");
         Tile tile = map.getTile(x, y);
+        // Overlay stop types on top of whatever the map tile is
+        if (stopManager.getBusStops().containsKey(new StopManager.Coord(x, y)))
+            return new UiTile(x, y, UiTileType.BUS_STOP, "Bus Stop", "A passenger bus stop. Buses pick up and drop off passengers here, generating revenue per rider.");
+        if (stopManager.getFreightStops().containsKey(new StopManager.Coord(x, y)))
+            return new UiTile(x, y, UiTileType.FREIGHT_STOP, "Freight Stop", "A freight stop for cargo transport. Trucks load and unload goods here.");
         return new UiTile(x, y, toUiType(tile.getType()), buildTitle(tile), buildDesc(tile));
     }
 
@@ -188,4 +200,32 @@ public class SwingGameUiController implements GameUiController {
             default                              -> UiBuildResult.ERROR_UNKNOWN;
         };
     }
+
+    // ── Stops ─────────────────────────────────────────────────────────────────
+    @Override public int getBusStopCost()     { return BUS_STOP_COST; }
+    @Override public int getFreightStopCost() { return FREIGHT_STOP_COST; }
+
+    @Override
+    public UiBuildResult placeBusStop(int x, int y) {
+        if (!map.isInBounds(x, y))           return UiBuildResult.ERROR_OUT_OF_BOUNDS;
+        if (!economy.spendBalance(BUS_STOP_COST)) return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
+        boolean ok = stopManager.addStop(x, y, CargoType.PASSNGR);
+        if (!ok) { economy.addBalance(BUS_STOP_COST); return UiBuildResult.ERROR_ALREADY_HAS_STOP; }
+        return UiBuildResult.SUCCESS;
+    }
+
+    @Override
+    public UiBuildResult placeFreightStop(int x, int y) {
+        if (!map.isInBounds(x, y))                return UiBuildResult.ERROR_OUT_OF_BOUNDS;
+        if (!economy.spendBalance(FREIGHT_STOP_COST)) return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
+        boolean ok = stopManager.addStop(x, y, CargoType.FREIGHT);
+        if (!ok) { economy.addBalance(FREIGHT_STOP_COST); return UiBuildResult.ERROR_ALREADY_HAS_STOP; }
+        return UiBuildResult.SUCCESS;
+    }
+
+    @Override public boolean removeStop(int x, int y)      { return stopManager.removeStop(x, y); }
+    @Override public boolean isBusStopAt(int x, int y)     { return stopManager.getBusStops().containsKey(new StopManager.Coord(x, y)); }
+    @Override public boolean isFreightStopAt(int x, int y) { return stopManager.getFreightStops().containsKey(new StopManager.Coord(x, y)); }
+    @Override public int getBusStopCount()                  { return stopManager.getBusStopCount(); }
+    @Override public int getFreightStopCount()              { return stopManager.getFreightStopCount(); }
 }
