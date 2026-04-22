@@ -5,7 +5,7 @@ import com.group12.miata.map.IndustryType;
 
 import java.util.Set;
 
-public interface Industry {
+public interface Industry { // Requires one IndustryType parameter during init
     // Operations
     int incomingMaterial(FreightType type, int amount);
     int outgoingMaterial(FreightType type, int amount);
