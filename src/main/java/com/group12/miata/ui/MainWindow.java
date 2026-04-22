@@ -265,6 +265,7 @@ public class MainWindow extends JFrame {
 
         mapPanel = new GameMapPanel(controller, selectedTilePanel, statusLabel, this::refreshHud, this::handleRoadBuildSuccess);
         mapPanel.setMainWindow(this);
+        selectedTilePanel.setMapPanel(mapPanel); // Wire up for route assignment mode switching
         mapScrollPane = new JScrollPane(mapPanel);
         mapScrollPane.setBorder(BorderFactory.createEmptyBorder());
         mapScrollPane.getViewport().setBackground(APP_BG);
@@ -378,6 +379,7 @@ public class MainWindow extends JFrame {
             case PLACE_BUS_STOP      -> { setActiveToolButton(busStopButton);      showStatusMessage("🚌  Bus Stop mode — click a road tile to place. Cost: " + formatCurrency(controller.getBusStopCost())); }
             case PLACE_FREIGHT_STOP  -> { setActiveToolButton(freightStopButton);  showStatusMessage("📦  Freight Stop mode — click a road tile to place. Cost: " + formatCurrency(controller.getFreightStopCost())); }
             case PLACE_GARAGE        -> { setActiveToolButton(garageButton);       showStatusMessage("🏠  Garage mode — click a road tile to build. Cost: " + formatCurrency(controller.getGarageCost())); }
+            case ASSIGN_ROUTE        -> { showStatusMessage("🗺️  Route assignment — click stops to add to route. Press ENTER to confirm or ESC to cancel."); }
         }
         refreshHud();
     }

@@ -30,7 +30,7 @@ public class Main {
         // Giorgos' vehicle systems
         TrafficController trafficController = new TrafficController(trafficLightManager);
         Pathfinder pathFinder = new Pathfinder(map);
-        FleetManager fleetManager = new FleetManager(map, trafficController, pathFinder, engine);
+        FleetManager fleetManager = new FleetManager(map, trafficController, pathFinder, engine, economy);
 
         Thread engineThread = new Thread(engine);
         engineThread.start();

@@ -78,4 +78,16 @@ public interface GameUiController {
     int getVehicleCount();
     /** Get total garage count. */
     int getGarageCount();
+    
+    // ── Route assignment ─────────────────────────────────────────────────────
+    /** Enter route assignment mode for a specific vehicle. */
+    void enterAssignRouteMode(Vehicle vehicle);
+    /** Get the vehicle currently being assigned a route, or null. */
+    Vehicle getRouteAssignmentVehicle();
+    /** Add a stop to the current route being built. */
+    void addStopToRoute(int x, int y);
+    /** Confirm and apply the route to the vehicle. */
+    void confirmRoute();
+    /** Cancel route assignment mode. */
+    void cancelRouteAssignment();
 }

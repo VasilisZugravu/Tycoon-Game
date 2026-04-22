@@ -36,6 +36,7 @@ public class SelectedTilePanel extends JPanel {
     private final JTextArea detailsArea;
     private JPanel actionPanel;
     private GameUiController controller;
+    private GameMapPanel mapPanel;
 
     public SelectedTilePanel() {
         setLayout(new BorderLayout(0, 0));
@@ -120,6 +121,10 @@ public class SelectedTilePanel extends JPanel {
 
     public void setController(GameUiController controller) {
         this.controller = controller;
+    }
+    
+    public void setMapPanel(GameMapPanel mapPanel) {
+        this.mapPanel = mapPanel;
     }
 
     private JLabel createInfoRow(String label, String value) {
@@ -305,8 +310,27 @@ public class SelectedTilePanel extends JPanel {
         updateRow(valueLabel,      "🧭 Direction",  vehicle.getDirection().toString());
         detailsArea.setText("This vehicle is part of your fleet. Model: " + vehicle.getModel());
         
-        // Show delete button
+        // Show action buttons
         actionPanel.removeAll();
+        
+        // Assign Route button
+        JButton assignRouteButton = createActionButton("🗺️ Assign Route");
+        assignRouteButton.setEnabled(true);
+        assignRouteButton.setBackground(new Color(70, 130, 180)); // Steel blue
+        assignRouteButton.setForeground(Color.WHITE);
+        assignRouteButton.addActionListener(e -> {
+            if (controller != null && mapPanel != null) {
+                controller.enterAssignRouteMode(vehicle);
+                mapPanel.setMode(UiMode.ASSIGN_ROUTE);
+                javax.swing.JOptionPane.showMessageDialog(this, 
+                    "Click stops to build route.\nPress ENTER to confirm or ESC to cancel.", 
+                    "Assign Route Mode", 
+                    javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            }
+        });
+        actionPanel.add(assignRouteButton);
+        
+        // Delete button
         JButton deleteButton = createActionButton("❌ Sell Vehicle");
         deleteButton.setEnabled(true);
         deleteButton.setBackground(new Color(180, 50, 50));
@@ -321,6 +345,7 @@ public class SelectedTilePanel extends JPanel {
             }
         });
         actionPanel.add(deleteButton);
+        
         actionPanel.setVisible(true);
         actionPanel.revalidate();
         actionPanel.repaint();

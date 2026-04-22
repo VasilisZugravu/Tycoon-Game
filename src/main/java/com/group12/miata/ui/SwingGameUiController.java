@@ -2,8 +2,10 @@ package com.group12.miata.ui;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.stream.Collectors;
 
 import com.group12.miata.engine.GameEngine;
@@ -15,6 +17,7 @@ import com.group12.miata.logic.economy.EconManager;
 import com.group12.miata.logic.garage.DealershipImpl;
 import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.transport.CargoType;
+import com.group12.miata.logic.transport.Stop;
 import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.logic.vehicles.Lane;
 import com.group12.miata.logic.vehicles.Vehicle;
@@ -43,6 +46,10 @@ public class SwingGameUiController implements GameUiController {
     private final StopManager         stopManager;
     private final FleetManager        fleetManager;
     private final DealershipImpl      dealership;
+    
+    // Route assignment state
+    private Vehicle routeAssignmentVehicle = null;
+    private final List<Stop> routeStops = new ArrayList<>();
 
     public SwingGameUiController(GameEngine engine, GameMap map,
                                  EconManager economy,
@@ -327,5 +334,61 @@ public class SwingGameUiController implements GameUiController {
     @Override
     public int getGarageCount() {
         return fleetManager.getGarageCount();
+    }
+    
+    // ── Route assignment ──────────────────────────────────────────────────────
+    
+    @Override
+    public void enterAssignRouteMode(Vehicle vehicle) {
+        this.routeAssignmentVehicle = vehicle;
+        this.routeStops.clear();
+        System.out.println("[RouteAssignment] Entered mode for vehicle #" + vehicle.getId());
+    }
+    
+    @Override
+    public Vehicle getRouteAssignmentVehicle() {
+        return routeAssignmentVehicle;
+    }
+    
+    @Override
+    public void addStopToRoute(int x, int y) {
+        if (routeAssignmentVehicle == null) return;
+        
+        // Check if there's a stop at this location
+        StopManager.Coord coord = new StopManager.Coord(x, y);
+        Stop busStop = stopManager.getBusStops().get(coord);
+        Stop freightStop = stopManager.getFreightStops().get(coord);
+        
+        if (busStop != null) {
+            routeStops.add(busStop);
+            System.out.println("[RouteAssignment] Added bus stop at (" + x + "," + y + ")");
+        } else if (freightStop != null) {
+            routeStops.add(freightStop);
+            System.out.println("[RouteAssignment] Added freight stop at (" + x + "," + y + ")");
+        } else {
+            System.out.println("[RouteAssignment] No stop at (" + x + "," + y + ")");
+        }
+    }
+    
+    @Override
+    public void confirmRoute() {
+        if (routeAssignmentVehicle == null || routeStops.isEmpty()) {
+            System.out.println("[RouteAssignment] Cannot confirm: no vehicle or empty route");
+            return;
+        }
+        
+        Queue<Stop> route = new LinkedList<>(routeStops);
+        routeAssignmentVehicle.assignRoute(route, true);
+        System.out.println("[RouteAssignment] Assigned " + routeStops.size() + " stops to vehicle #" + routeAssignmentVehicle.getId());
+        
+        routeAssignmentVehicle = null;
+        routeStops.clear();
+    }
+    
+    @Override
+    public void cancelRouteAssignment() {
+        System.out.println("[RouteAssignment] Cancelled");
+        routeAssignmentVehicle = null;
+        routeStops.clear();
     }
 }

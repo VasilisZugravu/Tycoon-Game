@@ -70,6 +70,29 @@ public class GameMapPanel extends JPanel {
         };
         addMouseListener(mouseHandler);
         addMouseMotionListener(mouseHandler);
+        
+        // Keyboard handler for route assignment
+        setFocusable(true);
+        addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {
+                if (currentMode == UiMode.ASSIGN_ROUTE) {
+                    if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ENTER) {
+                        controller.confirmRoute();
+                        setMode(UiMode.INSPECT);
+                        statusLabel.setText("✅  Route assigned!");
+                        javax.swing.JOptionPane.showMessageDialog(GameMapPanel.this, 
+                            "Route assigned successfully!", 
+                            "Route Assignment", 
+                            javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                    } else if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ESCAPE) {
+                        controller.cancelRouteAssignment();
+                        setMode(UiMode.INSPECT);
+                        statusLabel.setText("❌  Route assignment cancelled.");
+                    }
+                }
+            }
+        });
     }
 
     public void setMainWindow(MainWindow mw) { this.mainWindow = mw; }
@@ -104,6 +127,7 @@ public class GameMapPanel extends JPanel {
             case PLACE_BUS_STOP -> handlePlaceStopClick(x, y, false);
             case PLACE_FREIGHT_STOP -> handlePlaceStopClick(x, y, true);
             case PLACE_GARAGE -> handlePlaceGarageClick(x, y);
+            case ASSIGN_ROUTE -> handleAssignRouteClick(x, y);
         }
 
         hudRefresh.run();
@@ -214,6 +238,19 @@ public class GameMapPanel extends JPanel {
             statusLabel.setText(toFriendlyMessage(result, x, y));
             showBuildPopup(result, x, y);
         }
+    }
+    
+    private void handleAssignRouteClick(int x, int y) {
+        UiTile tile = controller.getTileAt(x, y);
+        boolean isStop = tile.getType() == UiTileType.BUS_STOP || tile.getType() == UiTileType.FREIGHT_STOP;
+        
+        if (isStop) {
+            controller.addStopToRoute(x, y);
+            statusLabel.setText("✅  Added stop at (" + x + "," + y + "). Press ENTER to confirm or ESC to cancel.");
+        } else {
+            statusLabel.setText("⚠️  Click on a bus stop or freight stop to add to route.");
+        }
+        repaint();
     }
 
     // ── Hover preview ─────────────────────────────────────────────────────────

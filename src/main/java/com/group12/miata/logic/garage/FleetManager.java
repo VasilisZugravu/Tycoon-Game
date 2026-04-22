@@ -28,16 +28,18 @@ public class FleetManager {
     private final TrafficController   trafficController;
     private final Pathfinder          pathFinder;
     private final GameEngine          engine;
+    private final com.group12.miata.logic.economy.EconManager econManager;
 
     private final List<GarageImpl>    garages  = new ArrayList<>();
     private final List<BaseVehicle>   vehicles = new ArrayList<>();
 
     public FleetManager(GameMap gameMap, TrafficController trafficController,
-                        Pathfinder pathFinder, GameEngine engine) {
+                        Pathfinder pathFinder, GameEngine engine, com.group12.miata.logic.economy.EconManager econManager) {
         this.gameMap           = gameMap;
         this.trafficController = trafficController;
         this.pathFinder        = pathFinder;
         this.engine            = engine;
+        this.econManager       = econManager;
     }
 
     // ── Garage placement ──────────────────────────────────────────────────────
@@ -80,9 +82,9 @@ public class FleetManager {
         System.out.println("[FleetManager] spawnVehicle: " + specs.model() + " at (" + garageX + "," + garageY + ") dir=" + spawnDir);
 
         BaseVehicle v = switch (specs.type()) {
-            case CAR   -> new Car  (specs, gameMap, trafficController, pathFinder);
-            case BUS   -> new Bus  (specs, gameMap, trafficController, pathFinder);
-            case TRUCK -> new Truck(specs, gameMap, trafficController, pathFinder);
+            case CAR   -> new Car  (specs, gameMap, trafficController, pathFinder, econManager);
+            case BUS   -> new Bus  (specs, gameMap, trafficController, pathFinder, econManager);
+            case TRUCK -> new Truck(specs, gameMap, trafficController, pathFinder, econManager);
         };
 
         v.spawn(spawnLane);

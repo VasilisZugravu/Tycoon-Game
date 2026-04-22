@@ -33,11 +33,13 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
     protected GameMap gameMap;
     protected TrafficController trafficController;
     protected Pathfinder pathFinder;
+    protected com.group12.miata.logic.economy.EconManager econManager;
 
-    protected BaseVehicle(VehicleSpecs specs, GameMap gameMap, TrafficController trafficController, Pathfinder pathFinder) {
+    protected BaseVehicle(VehicleSpecs specs, GameMap gameMap, TrafficController trafficController, Pathfinder pathFinder, com.group12.miata.logic.economy.EconManager econManager) {
         this.gameMap = gameMap;
         this.trafficController = trafficController;
         this.pathFinder = pathFinder;
+        this.econManager = econManager;
         this.state = VehicleState.IDLE;
         this.age = 0;
         this.id = idCounter++;
@@ -97,14 +99,14 @@ public abstract class BaseVehicle implements Vehicle,  Tickable {
             if (!stopSequence.isEmpty()) {
                 Stop reachedStop = stopSequence.poll();
                 // ── Earn money when reaching stop ────────
-                if (reachedStop != null) {
+                if (reachedStop != null && econManager != null) {
                     int earning = switch (this.type) {
                         case BUS -> 50;   // buses earn from passengers
                         case TRUCK -> 100; // trucks earn from cargo
                         case CAR -> 20;    // cars earn small amount
                     };
-                    // Note: would need EconManager reference to actually add funds
-                    // For now just track internally
+                    econManager.addBalance(earning);
+                    System.out.println("[Vehicle #" + id + "] Reached stop, earned $" + earning);
                 }
                 if (newSequence.isEmpty()) {
                     stopSequence.add(reachedStop); // circular
