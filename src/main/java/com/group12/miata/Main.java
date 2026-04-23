@@ -2,14 +2,15 @@ package com.group12.miata;
 
 import java.util.Scanner;
 
-import com.group12.miata.map.GameMap;
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
 import com.group12.miata.logic.garage.FleetManager;
-import com.group12.miata.logic.vehicles.TrafficController;
+import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.logic.vehicles.Pathfinder;
+import com.group12.miata.logic.vehicles.TrafficController;
+import com.group12.miata.map.GameMap;
 import com.group12.miata.ui.MainWindow;
 
 public class Main {
@@ -20,15 +21,16 @@ public class Main {
 
         GameMap map = new GameMap();
         GameEngine engine = new GameEngine(map);
-        EconManager economy = new EconManager(10_000);
+        EconManager economy = new EconManager(50_000);
         engine.setEconomy(economy);
         TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(trafficLightManager);
-        
-        // Initialize fleet management system
+        StopManager stopManager = new StopManager(economy, map);
+
+        // Giorgos' vehicle systems
         TrafficController trafficController = new TrafficController(trafficLightManager);
-        Pathfinder pathfinder = new Pathfinder(map);
-        FleetManager fleetManager = new FleetManager(economy, map, trafficController, pathfinder);
+        Pathfinder pathFinder = new Pathfinder(map);
+        FleetManager fleetManager = new FleetManager(economy, map, trafficController, pathFinder);
 
         Thread engineThread = new Thread(engine);
         engineThread.start();
@@ -37,7 +39,7 @@ public class Main {
         window.showWindow();
 
         Scanner scanner = new Scanner(System.in);
-        while (true) {
+        while (scanner.hasNextLine()) {
             String input = scanner.nextLine().trim().toLowerCase();
             switch (input) {
                 case "pause":
@@ -67,5 +69,10 @@ public class Main {
                     System.out.println("Unknown command. Try: normal | fast | veryfast | pause | payforest yes | payforest no | quit");
             }
         }
+        scanner.close();
+
+        // Keep main thread alive until the engine stops (e.g. window closed via EXIT_ON_CLOSE)
+        try { engineThread.join(); } catch (InterruptedException ignored) {}
     }
 }
+// fixed main

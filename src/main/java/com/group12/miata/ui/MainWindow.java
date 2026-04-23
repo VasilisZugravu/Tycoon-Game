@@ -7,8 +7,8 @@ import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.logic.economy.EconManager;
 import com.group12.miata.logic.garage.FleetManager;
-import com.group12.miata.logic.vehicles.VehicleModels;
 import com.group12.miata.logic.vehicles.Vehicle;
+import com.group12.miata.logic.vehicles.VehicleModels;
 import com.group12.miata.map.GameMap;
 
 public class MainWindow extends JFrame {
@@ -42,7 +42,7 @@ public class MainWindow extends JFrame {
         topPanel.add(fundsLabel);
         topPanel.add(statusLabel);
         
-        // Start a timer to update funds display
+        // Auto-update funds display
         Timer fundsTimer = new Timer(500, e -> fundsLabel.setText("Funds: $" + economy.getBalance()));
         fundsTimer.start();
 
@@ -83,12 +83,12 @@ public class MainWindow extends JFrame {
         buttonPanel.add(fastBtn);
         buttonPanel.add(veryFastBtn);
         
-        // Add dealership button
+        // Dealership button
         JButton dealershipBtn = new JButton("Buy Vehicle");
         dealershipBtn.addActionListener(e -> showDealershipDialog());
         buttonPanel.add(dealershipBtn);
         
-        // Add fleet status button
+        // Fleet status button
         JButton fleetBtn = new JButton("Fleet Status");
         fleetBtn.addActionListener(e -> showFleetStatus());
         buttonPanel.add(fleetBtn);
@@ -121,7 +121,7 @@ public class MainWindow extends JFrame {
                         JOptionPane.showMessageDialog(this, 
                             "Purchased " + model.getSpecs().model() + "!\n" +
                             "Vehicle ID: " + vehicle.getId() + "\n" +
-                            "The vehicle is now IDLE. Assign a route to make it active.",
+                            "The vehicle is IDLE. Assign a route to make it active.",
                             "Purchase Success",
                             JOptionPane.INFORMATION_MESSAGE);
                     } else {
@@ -148,13 +148,10 @@ public class MainWindow extends JFrame {
         
         StringBuilder sb = new StringBuilder("Fleet Status:\n\n");
         for (Vehicle v : vehicles) {
-            sb.append(String.format("ID: %d | %s | State: %s | Pos: %s\n",
+            sb.append(String.format("ID: %d | %s | State: %s\n",
                 v.getId(),
                 v.getModel(),
-                v.getState(),
-                v.getCurrentPosition() != null ? 
-                    "(" + v.getCurrentPosition().x() + "," + v.getCurrentPosition().y() + ")" : 
-                    "IDLE"));
+                v.getState()));
         }
         
         JTextArea textArea = new JTextArea(sb.toString());
