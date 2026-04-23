@@ -1,4 +1,5 @@
 stages:
+  - build
   - test
 
 variables:
@@ -9,6 +10,20 @@ cache:
   key: "$CI_PROJECT_ID"
   paths:
     - .m2/repository
+
+build_app:
+  stage: build
+  image: maven:3.9.8-eclipse-temurin-21
+  script:
+    - mvn $MAVEN_CLI_OPTS -DskipTests package
+  artifacts:
+    when: always
+    paths:
+      - target/*.jar
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
 
 test_engine:
   stage: test

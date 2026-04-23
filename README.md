@@ -8,15 +8,35 @@ This project includes a GitLab CI pipeline in [.gitlab-ci.yml](.gitlab-ci.yml) t
 
 Current CI test scope:
 
+1. Stage `build` with job `build_app`
 1. Job `test_engine`
 2. Job `test_logic`
 
 Each job publishes JUnit reports from `target/surefire-reports/*.xml` so test results are visible in GitLab.
 
+### Build Stage (`build_app`)
+
+The build stage runs before tests and answers one question: can the project be compiled and packaged successfully.
+
+Build command:
+1. `mvn $MAVEN_CLI_OPTS -DskipTests package`
+
+What this checks:
+1. Dependencies can be resolved.
+2. Java sources compile without errors.
+3. Maven can package the application into a JAR.
+
+What this does not check:
+1. It does not execute unit tests (`-DskipTests`).
+2. It does not verify runtime game logic behavior.
+
+Produced artifact:
+1. `target/*.jar` (stored by CI as a build artifact).
+
 ## What We Implemented
 
 1. Added JUnit 5 test dependencies and Surefire configuration in [pom.xml](pom.xml).
-2. Added 2 GitLab CI test jobs in [.gitlab-ci.yml](.gitlab-ci.yml): `test_engine` and `test_logic`.
+2. Added GitLab CI stages/jobs in [.gitlab-ci.yml](.gitlab-ci.yml): `build_app`, `test_engine`, and `test_logic`.
 3. Added engine and map tests for traffic lights and map initialization/forest behavior.
 4. Added logic tests for transport stops, vehicles, garage, city, economy, and industries.
 5. Added pipeline status badge at the top of this README.
