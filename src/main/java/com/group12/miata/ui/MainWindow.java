@@ -12,6 +12,13 @@ import com.group12.miata.logic.vehicles.VehicleModels;
 import com.group12.miata.map.GameMap;
 
 public class MainWindow extends JFrame {
+    // Professional Transport Tycoon color scheme
+    private static final Color BG_DARK = new Color(24, 20, 16);
+    private static final Color PANEL_BG = new Color(54, 46, 38);
+    private static final Color TEXT = new Color(245, 238, 220);
+    private static final Color GOLD = new Color(248, 204, 52);
+    private static final Color BTN_BG = new Color(68, 58, 48);
+    private static final Color BTN_HOVER = new Color(88, 76, 64);
 
     private final GameEngine engine;
     private final GameMap map;
@@ -26,24 +33,46 @@ public class MainWindow extends JFrame {
         this.economy = economy;
         this.fleetManager = fleetManager;
 
-        setTitle("Mini Transport Tycoon");
-        setSize(900, 800);
+        setTitle("🚗 Mini Transport Tycoon");
+        setSize(950, 850);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(0, 0));
+        getContentPane().setBackground(BG_DARK);
 
-        JPanel topPanel = new JPanel(new GridLayout(3, 1));
+        // Top panel with styling
+        JPanel topPanel = new JPanel();
+        topPanel.setLayout(new BoxLayout(topPanel, BoxLayout.Y_AXIS));
+        topPanel.setBackground(PANEL_BG);
+        topPanel.setBorder(BorderFactory.createEmptyBorder(10, 15, 10, 15));
 
-        JLabel title = new JLabel("Mini Transport Tycoon", SwingConstants.CENTER);
-        statusLabel = new JLabel("Speed: NORMAL", SwingConstants.CENTER);
-        fundsLabel = new JLabel("Funds: $" + economy.getBalance(), SwingConstants.CENTER);
+        // Title
+        JLabel title = new JLabel("MINI TRANSPORT TYCOON", SwingConstants.CENTER);
+        title.setFont(new Font("Arial", Font.BOLD, 24));
+        title.setForeground(GOLD);
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        
+        // Funds label
+        fundsLabel = new JLabel("💰 Funds: $" + String.format("%,d", economy.getBalance()), SwingConstants.CENTER);
+        fundsLabel.setFont(new Font("Arial", Font.BOLD, 18));
+        fundsLabel.setForeground(new Color(88, 218, 84)); // Green for money
+        fundsLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        
+        // Status label
+        statusLabel = new JLabel("⏱️ Speed: NORMAL", SwingConstants.CENTER);
+        statusLabel.setFont(new Font("Arial", Font.PLAIN, 14));
+        statusLabel.setForeground(TEXT);
+        statusLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         topPanel.add(title);
+        topPanel.add(Box.createVerticalStrut(8));
         topPanel.add(fundsLabel);
+        topPanel.add(Box.createVerticalStrut(5));
         topPanel.add(statusLabel);
         
-        // Auto-update funds display
-        Timer fundsTimer = new Timer(500, e -> fundsLabel.setText("Funds: $" + economy.getBalance()));
+        // Auto-update funds display with formatting
+        Timer fundsTimer = new Timer(500, e -> 
+            fundsLabel.setText("💰 Funds: $" + String.format("%,d", economy.getBalance())));
         fundsTimer.start();
 
         add(topPanel, BorderLayout.NORTH);
@@ -51,31 +80,35 @@ public class MainWindow extends JFrame {
         MapPanel mapPanel = new MapPanel(this.map, this.engine);
         add(mapPanel, BorderLayout.CENTER);
 
-        JPanel buttonPanel = new JPanel();
+        // Bottom button panel with styling
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
+        buttonPanel.setBackground(PANEL_BG);
+        buttonPanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
 
-        JButton pauseBtn = new JButton("Pause");
-        JButton normalBtn = new JButton("Normal");
-        JButton fastBtn = new JButton("Fast");
-        JButton veryFastBtn = new JButton("Very Fast");
+        // Speed control buttons
+        JButton pauseBtn = createStyledButton("⏸️ Pause");
+        JButton normalBtn = createStyledButton("▶️ Normal");
+        JButton fastBtn = createStyledButton("⏩ Fast");
+        JButton veryFastBtn = createStyledButton("⏭️ Very Fast");
 
         pauseBtn.addActionListener(e -> {
             engine.setSpeed(GameSpeed.PAUSE);
-            statusLabel.setText("Speed: PAUSE");
+            statusLabel.setText("⏱️ Speed: PAUSE");
         });
 
         normalBtn.addActionListener(e -> {
             engine.setSpeed(GameSpeed.NORMAL);
-            statusLabel.setText("Speed: NORMAL");
+            statusLabel.setText("⏱️ Speed: NORMAL");
         });
 
         fastBtn.addActionListener(e -> {
             engine.setSpeed(GameSpeed.FAST);
-            statusLabel.setText("Speed: FAST");
+            statusLabel.setText("⏱️ Speed: FAST");
         });
 
         veryFastBtn.addActionListener(e -> {
             engine.setSpeed(GameSpeed.VERY_FAST);
-            statusLabel.setText("Speed: VERY FAST");
+            statusLabel.setText("⏱️ Speed: VERY FAST");
         });
 
         buttonPanel.add(pauseBtn);
@@ -83,17 +116,47 @@ public class MainWindow extends JFrame {
         buttonPanel.add(fastBtn);
         buttonPanel.add(veryFastBtn);
         
-        // Dealership button
-        JButton dealershipBtn = new JButton("Buy Vehicle");
+        // Separator
+        buttonPanel.add(Box.createHorizontalStrut(20));
+        
+        // Dealership button with icon
+        JButton dealershipBtn = createStyledButton("🚗 Buy Vehicle");
+        dealershipBtn.setBackground(new Color(100, 80, 30)); // Special color
         dealershipBtn.addActionListener(e -> showDealershipDialog());
         buttonPanel.add(dealershipBtn);
         
-        // Fleet status button
-        JButton fleetBtn = new JButton("Fleet Status");
+        // Fleet status button with icon
+        JButton fleetBtn = createStyledButton("📊 Fleet Status");
         fleetBtn.addActionListener(e -> showFleetStatus());
         buttonPanel.add(fleetBtn);
 
         add(buttonPanel, BorderLayout.SOUTH);
+    }
+    
+    // Helper method to create styled buttons
+    private JButton createStyledButton(String text) {
+        JButton btn = new JButton(text);
+        btn.setFont(new Font("Arial", Font.BOLD, 13));
+        btn.setForeground(TEXT);
+        btn.setBackground(BTN_BG);
+        btn.setFocusPainted(false);
+        btn.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(90, 78, 66), 2),
+            BorderFactory.createEmptyBorder(8, 15, 8, 15)
+        ));
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        
+        // Hover effect
+        btn.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseEntered(java.awt.event.MouseEvent evt) {
+                btn.setBackground(BTN_HOVER);
+            }
+            public void mouseExited(java.awt.event.MouseEvent evt) {
+                btn.setBackground(BTN_BG);
+            }
+        });
+        
+        return btn;
     }
     
     private void showDealershipDialog() {
