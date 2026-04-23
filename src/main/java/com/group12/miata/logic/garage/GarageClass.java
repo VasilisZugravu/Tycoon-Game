@@ -103,6 +103,11 @@ public class GarageClass implements Garage{
     }
 
     @Override
+    public Queue<Vehicle> getWaitingVehicles() {
+        return new ArrayDeque<>(waitingVehicles);
+    }
+
+    @Override
     public boolean hasAccess (){
         roadAccess = map.isRoad(x, y) && !map.isCrossroad(x, y);
         return roadAccess;

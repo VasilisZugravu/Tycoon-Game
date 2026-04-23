@@ -1,6 +1,9 @@
 package com.group12.miata.logic.garage;
 
 import com.group12.miata.engine.Direction;
+import com.group12.miata.engine.GameEngine;
+import com.group12.miata.engine.Tickable;
+import com.group12.miata.engine.VehicleTrafficControl;
 import com.group12.miata.logic.economy.Econ;
 import com.group12.miata.logic.transport.*;
 import com.group12.miata.logic.vehicles.*;
@@ -9,6 +12,7 @@ import com.group12.miata.map.GameMap;
 import java.util.*;
 
 public class FleetManager implements Fleet{
+    private final GameEngine engine;
     private final Econ economy;
     private final GameMap map;
     private final TrafficController trafficController;
@@ -19,11 +23,12 @@ public class FleetManager implements Fleet{
     private final Map<Lane, Garage> garageEntrances = new HashMap<>(); // faster lookup
     private final Map<Integer, Garage> vehiclesMaintained = new HashMap<>(); // In which garage is a vehicle being repaired (ID)
 
-    public FleetManager(Econ economy, GameMap map, TrafficController trafficController, Pathfinder pathfinder) {
+    public FleetManager(Econ economy, GameMap map, GameEngine engine) {
+        this.engine = engine;
         this.economy = economy;
         this.map = map;
-        this.trafficController = trafficController;
-        this.pathfinder = pathfinder;
+        this.trafficController = new TrafficController((VehicleTrafficControl) engine);
+        this.pathfinder = new Pathfinder(map);
     }
 
     // Lists all available vehicles for purchase, for the UI (dealership
@@ -31,14 +36,14 @@ public class FleetManager implements Fleet{
         return List.of(VehicleModels.values());
     }
 
-    public Vehicle buyVehicle(VehicleModels model) {
+    public boolean buyVehicle(VehicleModels model) {
         if (model == null) {
-            return null;
+            return false;
         }
 
         VehicleSpecs specs = model.getSpecs();
         if (!economy.spendBalance(specs.price())) {
-            return null;
+            return false;
         }
 
         Vehicle vehicle = switch (specs.type()) {
@@ -48,7 +53,8 @@ public class FleetManager implements Fleet{
         };
 
         allVehicles.put(vehicle.getId(), vehicle);
-        return vehicle;
+        engine.registerTickable((Tickable) vehicle);
+        return true;
     }
 
     public List<Vehicle> getAllVehicles() {
@@ -224,6 +230,7 @@ public class FleetManager implements Fleet{
         long age = vehicle.getAge();
         int sellPrice = calculateSellPrice(initPrice, age);
 
+        engine.unregisterTickable((Tickable) vehicle);
         allVehicles.remove(vehicleId);
         economy.addBalance(sellPrice);
 

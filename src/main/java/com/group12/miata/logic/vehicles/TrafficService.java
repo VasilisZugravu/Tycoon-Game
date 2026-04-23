@@ -2,7 +2,7 @@ package com.group12.miata.logic.vehicles;
 
 import java.util.Map;
 
-public interface TrafficService {
+public interface TrafficService { // Traffic light manager instance should
     void addVehicle(Vehicle vehicle, Lane spawnpoint);
     void removeVehicle(Vehicle vehicle);
     Vehicle getVehicle(Lane lane);
