@@ -46,6 +46,7 @@ public class SwingGameUiController implements GameUiController {
     private final TrafficLightManager trafficLightManager;
     private final StopManager         stopManager;
     private final FleetManager        fleetManager;
+    private final com.group12.miata.logic.vehicles.TrafficController trafficController;
     
     // Route assignment state
     private Vehicle routeAssignmentVehicle = null;
@@ -55,13 +56,15 @@ public class SwingGameUiController implements GameUiController {
                                  EconManager economy,
                                  TrafficLightManager trafficLightManager,
                                  StopManager stopManager,
-                                 FleetManager fleetManager) {
+                                 FleetManager fleetManager,
+                                 com.group12.miata.logic.vehicles.TrafficController trafficController) {
         this.engine              = engine;
         this.map                 = map;
         this.economy             = economy;
         this.trafficLightManager = trafficLightManager;
         this.stopManager         = stopManager;
         this.fleetManager        = fleetManager;
+        this.trafficController   = trafficController;
     }
 
     // ── Map geometry ──────────────────────────────────────────────────────────
@@ -310,20 +313,35 @@ public class SwingGameUiController implements GameUiController {
         Vehicle vehicle = fleetManager.buyVehicle(model);
         if (vehicle == null) return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
         
-        // Vehicle is spawned IDLE at origin, no need to spawn at garage
+        // Find first available road tile to spawn on
+        Lane spawnLane = null;
+        for (int y = 0; y < map.getHeight() && spawnLane == null; y++) {
+            for (int x = 0; x < map.getWidth() && spawnLane == null; x++) {
+                if (map.isRoad(x, y) && !map.isCrossroad(x, y)) {
+                    // Found a road tile! Use it as spawn point
+                    spawnLane = new Lane(x, y, com.group12.miata.engine.Direction.SOUTH);
+                }
+            }
+        }
+        
+        if (spawnLane == null) {
+            // No roads available, refund and fail
+            economy.addBalance(vehicle.getInitPrice());
+            return UiBuildResult.ERROR_UNKNOWN;
+        }
+        
+        vehicle.setCurrentLane(spawnLane);
+        vehicle.forceIdleNow();
+        trafficController.addVehicle(vehicle, spawnLane);
+        // Vehicle stays IDLE until a route is assigned - do NOT registerTickable here
+        
         return UiBuildResult.SUCCESS;
     }
 
     @Override
     public Map<Lane, Vehicle> getActiveVehicles() {
-        // Convert List<Vehicle> to Map<Lane, Vehicle>
-        Map<Lane, Vehicle> result = new HashMap<>();
-        for (Vehicle v : fleetManager.getAllVehicles()) {
-            if (v.getCurrentPosition() != null) {
-                result.put(v.getCurrentPosition(), v);
-            }
-        }
-        return result;
+        // Get vehicles directly from traffic controller (the authoritative source)
+        return trafficController.getAllDrivingVehs();
     }
 
     @Override
@@ -376,7 +394,6 @@ public class SwingGameUiController implements GameUiController {
     public void enterAssignRouteMode(Vehicle vehicle) {
         this.routeAssignmentVehicle = vehicle;
         this.routeStops.clear();
-        System.out.println("[RouteAssignment] Entered mode for vehicle #" + vehicle.getId());
     }
     
     @Override
@@ -395,25 +412,19 @@ public class SwingGameUiController implements GameUiController {
         
         if (busStop != null) {
             routeStops.add(busStop);
-            System.out.println("[RouteAssignment] Added bus stop at (" + x + "," + y + ")");
         } else if (freightStop != null) {
             routeStops.add(freightStop);
-            System.out.println("[RouteAssignment] Added freight stop at (" + x + "," + y + ")");
-        } else {
-            System.out.println("[RouteAssignment] No stop at (" + x + "," + y + ")");
         }
     }
     
     @Override
     public void confirmRoute() {
         if (routeAssignmentVehicle == null || routeStops.isEmpty()) {
-            System.out.println("[RouteAssignment] Cannot confirm: no vehicle or empty route");
             return;
         }
         
         Queue<Stop> route = new LinkedList<>(routeStops);
         routeAssignmentVehicle.assignRoute(route, true);
-        System.out.println("[RouteAssignment] Assigned " + routeStops.size() + " stops to vehicle #" + routeAssignmentVehicle.getId());
         
         routeAssignmentVehicle = null;
         routeStops.clear();
@@ -421,7 +432,6 @@ public class SwingGameUiController implements GameUiController {
     
     @Override
     public void cancelRouteAssignment() {
-        System.out.println("[RouteAssignment] Cancelled");
         routeAssignmentVehicle = null;
         routeStops.clear();
     }
