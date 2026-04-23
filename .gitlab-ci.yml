@@ -1,0 +1,28 @@
+stages:
+  - test
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+  MAVEN_CLI_OPTS: "--batch-mode --errors --fail-at-end --show-version"
+
+cache:
+  key: "$CI_PROJECT_ID"
+  paths:
+    - .m2/repository
+
+test_engine:
+  stage: test
+  image: maven:3.9.8-eclipse-temurin-21
+  script:
+    - mvn $MAVEN_CLI_OPTS -Dtest="com.group12.miata.engine.TrafficLightTest,com.group12.miata.engine.TrafficLightManagerTest,com.group12.miata.map.GameMapForestGenerationTest" test
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - target/surefire-reports/*.xml
+    paths:
+      - target/surefire-reports/
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH

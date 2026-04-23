@@ -1,5 +1,60 @@
 # Miata
 
+[![pipeline status](https://szofttech.inf.elte.hu/software-technology-2026/group-12/miata/badges/master/pipeline.svg)](https://szofttech.inf.elte.hu/software-technology-2026/group-12/miata/-/pipelines)
+
+## CI Pipeline (GitLab)
+
+This project includes a GitLab CI pipeline in [.gitlab-ci.yml](.gitlab-ci.yml) that runs selected automated tests on each push and merge request.
+
+Current CI test scope:
+
+1. `com.group12.miata.engine.TrafficLightTest`
+2. `com.group12.miata.engine.TrafficLightManagerTest`
+3. `com.group12.miata.map.GameMapForestGenerationTest`
+
+The CI job publishes JUnit reports from `target/surefire-reports/*.xml` so test results are visible in GitLab.
+
+## What We Implemented
+
+1. Added JUnit 5 test dependencies and Surefire configuration in [pom.xml](pom.xml).
+2. Added GitLab CI job for automated test execution in [.gitlab-ci.yml](.gitlab-ci.yml).
+3. Added engine tests for traffic light behavior and manager rules.
+4. Added map tests for forest generation behavior.
+5. Added pipeline status badge at the top of this README.
+
+## Test Details
+
+### `TrafficLightTest`
+
+1. `constructorSetsInitialState`
+: Verifies `x`, `y`, phase duration, initial countdown, and initial phase (`NS_GREEN`).
+2. `constructorRejectsNonPositivePhaseDuration`
+: Verifies invalid phase durations (`0`, negative) throw `IllegalArgumentException`.
+3. `tickSwitchesPhaseAfterDurationAndResetsCounter`
+: Verifies phase switches after the configured tick count and countdown is reset.
+4. `setPhaseDurationResetsCountdown`
+: Verifies updating phase duration also resets the switch countdown.
+5. `canProceedReflectsCurrentPhaseRules`
+: Verifies movement permission logic for active phase (north/south vs east/west behavior).
+
+### `TrafficLightManagerTest`
+
+1. `purchaseAndPlaceTrafficLightSucceedsOnCrossroad`
+: Verifies successful purchase on a valid crossroad, light placement, and balance deduction.
+2. `purchaseAndPlaceTrafficLightFailsWhenBalanceIsTooLow`
+: Verifies purchase fails with insufficient funds and balance remains unchanged.
+3. `setPhaseDurationReturnsNotFoundWhenLightDoesNotExist`
+: Verifies manager returns `ERROR_NOT_FOUND` when changing duration for a missing light.
+
+### `GameMapForestGenerationTest`
+
+1. `mapInitializationHasExpectedDimensionsAndCoreTileCounts`
+: Verifies map loads with `50x50` size, exactly `27` city tiles, exactly `32` industry tiles, and at least one road tile.
+2. `forestGenerationCreatesAtLeastOneForestTileWithinBounds`
+: Verifies randomized generation creates at least one forest tile and all counted forest tiles are in map bounds.
+3. `forestGenerationDoesNotOverwriteFixedCityAndIndustryTiles`
+: Verifies known city/industry anchor tiles remain city/industry after forest generation.
+
 
 
 ## Getting started
@@ -62,11 +117,7 @@ Let people know what your project can do specifically. Provide context and add a
 On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
 
 ## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
 Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
 ## Usage
 Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
 
