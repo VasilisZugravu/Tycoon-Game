@@ -7,6 +7,9 @@ import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.garage.FleetManager;
+import com.group12.miata.logic.vehicles.TrafficController;
+import com.group12.miata.logic.vehicles.Pathfinder;
 import com.group12.miata.ui.MainWindow;
 
 public class Main {
@@ -21,11 +24,16 @@ public class Main {
         engine.setEconomy(economy);
         TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(trafficLightManager);
+        
+        // Initialize fleet management system
+        TrafficController trafficController = new TrafficController(trafficLightManager);
+        Pathfinder pathfinder = new Pathfinder(map);
+        FleetManager fleetManager = new FleetManager(economy, map, trafficController, pathfinder);
 
         Thread engineThread = new Thread(engine);
         engineThread.start();
 
-        MainWindow window = new MainWindow(engine, map);
+        MainWindow window = new MainWindow(engine, map, economy, fleetManager);
         window.showWindow();
 
         Scanner scanner = new Scanner(System.in);
