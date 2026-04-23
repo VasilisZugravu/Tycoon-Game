@@ -35,7 +35,7 @@ public class Main {
         Thread engineThread = new Thread(engine);
         engineThread.start();
 
-        MainWindow window = new MainWindow(engine, map, economy, fleetManager);
+        MainWindow window = new MainWindow(engine, map, economy, trafficLightManager, stopManager, fleetManager);
         window.showWindow();
 
         Scanner scanner = new Scanner(System.in);
