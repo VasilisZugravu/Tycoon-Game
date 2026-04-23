@@ -26,3 +26,20 @@ test_engine:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
+
+test_logic:
+  stage: test
+  image: maven:3.9.8-eclipse-temurin-21
+  script:
+    - mvn $MAVEN_CLI_OPTS -Dtest="com.group12.miata.logic.transport.LogicTransportStopsTest,com.group12.miata.logic.vehicles.LogicVehiclesTest,com.group12.miata.logic.garage.LogicGarageTest,com.group12.miata.logic.city.LogicCityTest,com.group12.miata.logic.economy.LogicEconomyTest,com.group12.miata.logic.industries.LogicIndustriesTest" test
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - target/surefire-reports/*.xml
+    paths:
+      - target/surefire-reports/
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH

@@ -8,21 +8,22 @@ This project includes a GitLab CI pipeline in [.gitlab-ci.yml](.gitlab-ci.yml) t
 
 Current CI test scope:
 
-1. `com.group12.miata.engine.TrafficLightTest`
-2. `com.group12.miata.engine.TrafficLightManagerTest`
-3. `com.group12.miata.map.GameMapForestGenerationTest`
+1. Job `test_engine`
+2. Job `test_logic`
 
-The CI job publishes JUnit reports from `target/surefire-reports/*.xml` so test results are visible in GitLab.
+Each job publishes JUnit reports from `target/surefire-reports/*.xml` so test results are visible in GitLab.
 
 ## What We Implemented
 
 1. Added JUnit 5 test dependencies and Surefire configuration in [pom.xml](pom.xml).
-2. Added GitLab CI job for automated test execution in [.gitlab-ci.yml](.gitlab-ci.yml).
-3. Added engine tests for traffic light behavior and manager rules.
-4. Added map tests for forest generation behavior.
+2. Added 2 GitLab CI test jobs in [.gitlab-ci.yml](.gitlab-ci.yml): `test_engine` and `test_logic`.
+3. Added engine and map tests for traffic lights and map initialization/forest behavior.
+4. Added logic tests for transport stops, vehicles, garage, city, economy, and industries.
 5. Added pipeline status badge at the top of this README.
 
 ## Test Details
+
+### `test_engine` job
 
 ### `TrafficLightTest`
 
@@ -54,6 +55,50 @@ The CI job publishes JUnit reports from `target/surefire-reports/*.xml` so test 
 : Verifies randomized generation creates at least one forest tile and all counted forest tiles are in map bounds.
 3. `forestGenerationDoesNotOverwriteFixedCityAndIndustryTiles`
 : Verifies known city/industry anchor tiles remain city/industry after forest generation.
+
+### `test_logic` job
+
+### `LogicTransportStopsTest`
+
+1. `addAndRemoveBusAndFreightStops`
+: Verifies bus and freight stops can be added at valid locations, are retrievable by coordinate/type, stop counts are updated correctly, duplicate placement is rejected, and removed stops become inactive.
+
+### `LogicVehiclesTest`
+
+1. `pathfinderFindsPathBetweenConnectedRoads`
+: Verifies the pathfinder returns a non-empty route between connected road lanes and every returned lane is on a road tile.
+2. `carAgingReducesSellPrice`
+: Verifies a purchased car ages through ticks and then sells for less than initial price (wear/depreciation behavior).
+
+### `LogicGarageTest`
+
+1. `garageQueueAndChargesWorkAsExpected`
+: Verifies garage accepts vehicles on accessible road entrance, queues additional vehicles, advances to next vehicle, and applies maintenance charges to the economy.
+
+### `LogicCityTest`
+
+1. `cityReceivesFreightAndIncreasesBalance`
+: Verifies delivered freight increases economy balance according to city material price.
+2. `cityRejectsInvalidFreightInput`
+: Verifies invalid freight input (`null` type or non-positive amount) is rejected with no balance change.
+3. `cityMaterialPriceAndNameAreExposed`
+: Verifies city name and configured material prices are returned correctly.
+
+### `LogicEconomyTest`
+
+1. `addAndSpendBalanceBehaveCorrectly`
+: Verifies adding money, successful spending, and failed spending when funds are insufficient.
+2. `mandatoryChargeDeductsWhenAffordable`
+: Verifies mandatory charges deduct balance when affordable.
+
+### `LogicIndustriesTest`
+
+1. `factoryConsumesInputsAndProducesOutputsOnTick`
+: Verifies factory industries consume required inputs and produce outputs on tick when resources are sufficient.
+2. `factoryDoesNotProduceWithoutRequiredInputs`
+: Verifies production does not happen without required input materials.
+3. `harvesterProducesAndRejectsIncomingMaterials`
+: Verifies harvester industries reject incoming materials and produce harvest outputs on tick.
 
 
 
