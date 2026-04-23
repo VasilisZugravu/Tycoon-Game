@@ -3,7 +3,10 @@ package com.group12.miata;
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.transport.StopManager;
+import com.group12.miata.logic.vehicles.Pathfinder;
+import com.group12.miata.logic.vehicles.TrafficController;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
 import com.group12.miata.ui.SwingGameUiController;
@@ -29,13 +32,18 @@ public class WiringTest {
         TrafficLightManager tlm = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(tlm);
         StopManager stopManager = new StopManager(economy);
+        
+        // Initialize FleetManager
+        TrafficController trafficController = new TrafficController(tlm);
+        Pathfinder pathfinder = new Pathfinder(map);
+        FleetManager fleetManager = new FleetManager(map, trafficController, pathfinder, engine, economy);
 
         // Start the engine thread
         Thread engineThread = new Thread(engine);
         engineThread.setDaemon(true);
         engineThread.start();
 
-        SwingGameUiController ctrl = new SwingGameUiController(engine, map, economy, tlm, stopManager);
+        SwingGameUiController ctrl = new SwingGameUiController(engine, map, economy, tlm, stopManager, fleetManager);
 
         // ── Test 1: map dimensions come from real GameMap ──────────────────
         check("Map width == 50",  ctrl.getMapWidth()  == 50);
