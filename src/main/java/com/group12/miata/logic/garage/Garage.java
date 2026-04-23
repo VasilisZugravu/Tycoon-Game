@@ -1,0 +1,18 @@
+package com.group12.miata.logic.garage;
+import com.group12.miata.logic.vehicles.Lane;
+import com.group12.miata.logic.vehicles.Vehicle;
+
+public interface Garage {
+    // The garage instance needs the x, y, direction of the ROAD IN FRONT OF THE ENTRANCE NOT THE BUILDING SPRITE
+    // Also needs gamemap instance
+
+    int getX();
+    int getY();
+    boolean hasAccess(); // Refresh road access
+
+    Lane getEntrance();
+    Vehicle getCurrentVehicle(); // Current vehicle being serviced
+
+    boolean enqueueVehicle(Vehicle vehicle); // New vehicle has arrived
+    boolean nextVehicle(); // The current vehicle will be released and the next one will begin maintenance
+}

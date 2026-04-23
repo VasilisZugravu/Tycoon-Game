@@ -1,0 +1,52 @@
+package com.group12.miata.logic.vehicles;
+
+import com.group12.miata.logic.garage.FleetManager;
+import com.group12.miata.logic.transport.*;
+import com.group12.miata.map.GameMap;
+
+public class Truck extends BaseVehicle {
+    private FreightType freightCarrying;
+    private int fillLevel;
+
+    public Truck(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder, FleetManager fleetManager) {
+        super(specs, map, trafficController, pathFinder, fleetManager);
+    }
+
+    @Override
+    protected void onStop(Stop stop){
+        if (stop.getType() == CargoType.FREIGHT && stop instanceof FreightStop freightStop && stop.isActive()) {
+            // First empty if possible
+            unloadFreight(freightStop);
+            loadFreight(freightStop);
+        } else {
+            // Stop probably removed, skip...
+        }
+    }
+
+    private void loadFreight(FreightStop stop) {
+        int loaded = stop.loadFreight(freightCarrying, this.getCapacity() - fillLevel);
+
+        if (loaded == 0 || (loaded == -1 && fillLevel>0)) { // City or empty industry
+            return;
+        }
+        else if (loaded == -1 && fillLevel==0) {
+            FreightType availableMaterial = stop.getFirstAvailable();
+            if (availableMaterial != null) {
+                freightCarrying = availableMaterial;
+                loaded = stop.loadFreight(freightCarrying, this.getCapacity());
+            }
+        }
+
+        fillLevel += loaded;
+    }
+
+    private void unloadFreight(FreightStop stop) {
+        if (freightCarrying != null && fillLevel > 0) {
+            int unloaded = stop.unloadFreight(freightCarrying, fillLevel);
+            if (unloaded > 0) {
+                unloaded = Math.min(unloaded, fillLevel);
+                fillLevel -= unloaded;
+            }
+        }
+    }
+}

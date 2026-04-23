@@ -1,0 +1,14 @@
+Miata presentation build
+
+Fastest run without Maven:
+1. Open terminal in this folder
+2. Run: ./RUN_PRESENTATION.sh
+
+What I fixed in this package:
+- Main sources compile cleanly
+- WiringTest updated to current constructor signatures
+- Added simple run script for presentation use
+
+Notes:
+- In this environment, main sources compile successfully with javac.
+- Stop placement has stricter map rules than the old test assumed, so do not rely on outdated tests for demo behavior.
