@@ -3,8 +3,10 @@ package com.group12.miata.engine;
 import com.group12.miata.logic.city.City;
 import com.group12.miata.logic.city.CityClass;
 import com.group12.miata.logic.economy.Econ;
+import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.industries.Industry;
 import com.group12.miata.logic.industries.IndustryClass;
+import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.IndustryType;
@@ -17,11 +19,13 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 // import ui.StatusWindow;
 
-public class GameEngine implements Runnable {
+public class GameEngine implements Runnable, VehicleTrafficControl {
     private GameSpeed currentSpeed = GameSpeed.NORMAL;
     private boolean isRunning = true;
     private final GameMap map;
     private TrafficLightManager trafficLightManager;
+    private StopManager stopManager;
+    private FleetManager fleetManager;
     private Econ economy;
     private final int forestRoadExtraCost = 200;
     private Integer pendingForestX;
@@ -47,7 +51,25 @@ public class GameEngine implements Runnable {
 
     public void setEconomy(Econ economy) {
         this.economy = economy;
+
+        // Managers are created once when the game economy becomes available.
+        if (this.stopManager == null) {
+            this.stopManager = new StopManager(economy, map);
+        }
+        if (this.fleetManager == null) {
+            this.fleetManager = new FleetManager(economy, map, this);
+        }
+
         initializeEntitiesFromMap();
+    }
+
+    public StopManager getStopManager() {
+        return stopManager;
+    }
+
+    // Fleet operations are exposed through the engine so UI/game flow can access a single entry point.
+    public FleetManager getFleetManager() {
+        return fleetManager;
     }
 
     public void setTrafficLightManager(TrafficLightManager trafficLightManager) {
@@ -137,6 +159,20 @@ public class GameEngine implements Runnable {
 
     public TileTypeQueryService getTileTypeQueryService() {
         return map;
+    }
+
+    @Override
+    public boolean hasTrafficLight(int x, int y) {
+        return trafficLightManager != null && trafficLightManager.hasTrafficLight(x, y);
+    }
+
+    @Override
+    public int getDirectionTrafficLightState(int x, int y, Direction direction) {
+        // Default to green when no traffic light exists, matching previous uncontrolled intersection behavior.
+        if (trafficLightManager == null || !trafficLightManager.hasTrafficLight(x, y)) {
+            return 1;
+        }
+        return trafficLightManager.getDirectionTrafficLightState(x, y, direction);
     }
 
     private void initializeEntitiesFromMap() {
