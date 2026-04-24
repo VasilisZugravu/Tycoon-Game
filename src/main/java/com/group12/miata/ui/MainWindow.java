@@ -231,17 +231,23 @@ public class MainWindow extends JFrame {
     private JButton createButton(String text) {
         JButton button = new JButton(text);
         button.setFocusPainted(false);
-        button.setBackground(new Color(55, 62, 72));
+        button.setOpaque(true);
+        button.setContentAreaFilled(true);
+        button.setBorderPainted(false);
+        button.setBackground(new Color(67, 76, 89));
         button.setForeground(TEXT);
         button.setFont(new Font("SansSerif", Font.BOLD, 12));
-        button.setBorder(new EmptyBorder(8, 16, 8, 16));
+        button.setBorder(new EmptyBorder(9, 18, 9, 18));
         return button;
     }
 
     private JButton createAccentButton(String text) {
         JButton button = createButton(text);
+        button.setOpaque(true);
+        button.setContentAreaFilled(true);
+        button.setBorderPainted(false);
         button.setBackground(ACCENT);
-        button.setForeground(new Color(30, 26, 20));
+        button.setForeground(new Color(35, 28, 18));
         return button;
     }
 
