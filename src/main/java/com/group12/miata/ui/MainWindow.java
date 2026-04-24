@@ -660,6 +660,7 @@ public class MainWindow extends JFrame {
         }
 
         if (!messages.isEmpty()) {
+            mapPanel.showRouteTrafficBurst();
             showStatusMessage(messages.get(messages.size() - 1));
         } else {
             refreshHud();
