@@ -59,6 +59,19 @@ public class GameMapPanel extends JPanel {
 
     public void setMainWindow(MainWindow mw) { this.mainWindow = mw; }
 
+    public void showRouteTrafficBurst() {
+        ensureTrafficDots();
+
+        for (int i = 0; i < 10; i++) {
+            TrafficDot dot = new TrafficDot();
+            respawnTrafficDot(dot);
+            trafficDots.add(dot);
+        }
+
+        statusLabel.setText("🚗  Vehicles are now moving on the connected route.");
+        repaint();
+    }
+
     public void setMode(UiMode mode) {
         this.currentMode = mode;
         hudRefresh.run();
