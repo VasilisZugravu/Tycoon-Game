@@ -7,7 +7,9 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GraphicsEnvironment;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -291,6 +293,21 @@ public class MainWindow extends JFrame {
         mapScrollPane.setBorder(BorderFactory.createEmptyBorder());
         mapScrollPane.getViewport().setBackground(APP_BG);
 
+        // Keep the full map scrollable, but do not let it steal space
+        // from the right sidebar.
+        Dimension fullMapSize = mapPanel.getPreferredSize();
+        mapScrollPane.setPreferredSize(new Dimension(
+                Math.min(720, fullMapSize.width),
+                Math.min(690, fullMapSize.height)
+        ));
+        mapScrollPane.setMinimumSize(new Dimension(500, 420));
+
+
+
+        // Important UI fix:
+        // Do not allow pack() to size the whole window using the full map width.
+        // The map remains scrollable, but the right sidebar will no longer be clipped.
+
         JPanel mapFrame = new JPanel(new BorderLayout());
         mapFrame.setBackground(PANEL_BG);
         mapFrame.setBorder(BorderFactory.createCompoundBorder(
@@ -333,19 +350,23 @@ public class MainWindow extends JFrame {
         sideStack.setOpaque(false);
         sideStack.add(objectivePanel);
         sideStack.add(Box.createVerticalStrut(10));
+        sideStack.add(buildFleetPanel());
+        sideStack.add(Box.createVerticalStrut(10));
         sideStack.add(selectedTilePanel);
         sideStack.add(Box.createVerticalStrut(10));
-        sideStack.add(new LegendPanel());
-        sideStack.add(Box.createVerticalStrut(10));
         sideStack.add(minimapPanel);
-        sideStack.add(Box.createVerticalStrut(10));
-        sideStack.add(buildFleetPanel());
 
         JPanel rightPanel = new JPanel(new BorderLayout());
         rightPanel.setBackground(APP_BG);
         rightPanel.setBorder(new EmptyBorder(10, 0, 10, 10));
-        rightPanel.setPreferredSize(new Dimension(300, 0));
-        rightPanel.add(sideStack, BorderLayout.NORTH);
+        rightPanel.setPreferredSize(new Dimension(380, 0));
+        rightPanel.setMinimumSize(new Dimension(250, 0));
+        JScrollPane sideScroll = new JScrollPane(sideStack);
+        sideScroll.setBorder(BorderFactory.createEmptyBorder());
+        sideScroll.getViewport().setBackground(APP_BG);
+        sideScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        sideScroll.getVerticalScrollBar().setUnitIncrement(16);
+        rightPanel.add(sideScroll, BorderLayout.CENTER);
 
         JPanel centerShell = new JPanel(new BorderLayout(10, 0));
         centerShell.setBackground(APP_BG);
@@ -370,7 +391,24 @@ public class MainWindow extends JFrame {
         startHudTimer();
 
         pack();
+        fitWindowToScreen();
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
         setLocationRelativeTo(null);
+    }
+
+    private void fitWindowToScreen() {
+        Rectangle usableBounds = GraphicsEnvironment
+                .getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds();
+
+        int maxWidth = Math.max(900, usableBounds.width - 40);
+        int maxHeight = Math.max(600, usableBounds.height - 40);
+
+        int fittedWidth = Math.min(getWidth(), maxWidth);
+        int fittedHeight = Math.min(getHeight(), maxHeight);
+
+        setSize(fittedWidth, fittedHeight);
+        setMinimumSize(new Dimension(1000, 650));
     }
 
     /** Called by Main after the engine thread is started. */
