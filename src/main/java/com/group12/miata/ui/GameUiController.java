@@ -1,5 +1,8 @@
 package com.group12.miata.ui;
 
+import com.group12.miata.logic.garage.FleetManager;
+import com.group12.miata.logic.transport.StopManager;
+
 public interface GameUiController {
     int getMapWidth();
     int getMapHeight();
@@ -33,4 +36,16 @@ public interface GameUiController {
     // ── Forest road payment ──────────────────────────────────────────────────
     int getForestExtraCost();
     UiBuildResult respondToForestRoadPayment(boolean pay);
+
+    // ── Fleet & stops (Anastasia's feature) ──────────────────────────────────
+    FleetManager getFleetManager();
+    StopManager getStopManager();
+    int getVehicleCount();
+    int getGarageCount();
+    int getBusStopCount();
+    int getFreightStopCount();
+
+    // ── Stop placement ───────────────────────────────────────────────────────
+    boolean placeBusStop(int x, int y);
+    boolean placeFreightStop(int x, int y);
 }

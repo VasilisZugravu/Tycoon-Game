@@ -1,6 +1,8 @@
 package com.group12.miata.engine;
 
 import com.group12.miata.logic.economy.Econ;
+import com.group12.miata.logic.garage.FleetManager;
+import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.map.AdjacentTileType;
 import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
@@ -8,29 +10,27 @@ import com.group12.miata.map.TileType;
 import com.group12.miata.map.TileTypeQueryService;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-// import ui.StatusWindow;
 
-public class GameEngine implements Runnable {
+public class GameEngine implements Runnable, VehicleTrafficControl {
     private GameSpeed currentSpeed = GameSpeed.NORMAL;
     private boolean isRunning = true;
     private final GameMap map;
     private TrafficLightManager trafficLightManager;
+    private StopManager stopManager;
+    private FleetManager fleetManager;
     private Econ economy;
     private final int forestRoadExtraCost = 200;
     private Integer pendingForestX;
     private Integer pendingForestY;
     private int tickCount = 0;
     private final List<Tickable> tickables = new CopyOnWriteArrayList<>();
-    // private final StatusWindow statusWindow;
 
-    public GameEngine(GameMap map/*, StatusWindow statusWindow*/) {
+    public GameEngine(GameMap map) {
         this.map = map;
-        // this.statusWindow = statusWindow;
     }
 
     public void setSpeed(GameSpeed speed) {
         this.currentSpeed = speed;
-        // statusWindow.update(tickCount, currentSpeed);
     }
 
     public void stopEngine() {
@@ -51,6 +51,27 @@ public class GameEngine implements Runnable {
         if (this.trafficLightManager != null) {
             registerTickable(this.trafficLightManager);
         }
+    }
+
+    /** Initialize fleet and stop managers. Call after setEconomy. */
+    public void initializeManagers() {
+        if (this.economy == null) {
+            throw new IllegalStateException("Set economy before initializing managers");
+        }
+        if (this.stopManager == null) {
+            this.stopManager = new StopManager(economy, map);
+        }
+        if (this.fleetManager == null) {
+            this.fleetManager = new FleetManager(economy, map, this);
+        }
+    }
+
+    public StopManager getStopManager() {
+        return stopManager;
+    }
+
+    public FleetManager getFleetManager() {
+        return fleetManager;
     }
 
     public void registerTickable(Tickable tickable) {
@@ -107,6 +128,20 @@ public class GameEngine implements Runnable {
         return map.forceBuildRoadOnForest(x, y);
     }
 
+    // ── VehicleTrafficControl implementation ────────────────────────────
+    @Override
+    public boolean hasTrafficLight(int x, int y) {
+        return trafficLightManager != null && trafficLightManager.hasTrafficLight(x, y);
+    }
+
+    @Override
+    public int getDirectionTrafficLightState(int x, int y, Direction direction) {
+        if (trafficLightManager == null || !trafficLightManager.hasTrafficLight(x, y)) {
+            return 1; // No light = green
+        }
+        return trafficLightManager.getDirectionTrafficLightState(x, y, direction);
+    }
+
     @Override
     public void run() {
         while (isRunning) {
@@ -140,6 +175,5 @@ public class GameEngine implements Runnable {
                 tickable.scheduleNext(tickCount);
             }
         }
-        // statusWindow.update(tickCount, currentSpeed);
     }
 }

@@ -1,6 +1,7 @@
 package com.group12.miata.logic.transport;
 
 import com.group12.miata.logic.economy.Econ;
+import com.group12.miata.logic.vehicles.VehicleType;
 
 public class BusStop extends StopClass {
     Econ econ;
@@ -10,7 +11,7 @@ public class BusStop extends StopClass {
         this.econ = econ;
     }
 
-    public int busArrival(int currentlyOnboard, int maxSeats){
+    public int busArrival(int currentlyOnboard, int maxSeats, VehicleType type){
         int unboarded = 0;
         int boarded = 0;
 
@@ -27,7 +28,12 @@ public class BusStop extends StopClass {
             boarded = (int)(Math.random() * (maxBoardingNow + 1));
         }
 
-        econ.addBalance(boarded * 2); // 2 buck ticket per passenger
+        if (type == VehicleType.CAR) {
+            econ.addBalance(boarded * 12); // Standard fare of 12 for a private car ride (road tax?)
+        }
+        else if (type == VehicleType.BUS) {
+            econ.addBalance(boarded * 2); // 2 buck ticket per passenger
+        }
         return boarded - unboarded;
     }
 }

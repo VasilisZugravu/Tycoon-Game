@@ -1,6 +1,7 @@
 package com.group12.miata.logic.transport;
 
 import com.group12.miata.logic.economy.Econ;
+import com.group12.miata.map.GameMap;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -8,13 +9,15 @@ import java.util.Map;
 public class StopManager {
 
     private final Econ econ;
+    private final GameMap map;
     public record Coord(int x, int y) {} // Used in hashmap
 
     // Storing coords here as well, when each bus stop has them and are immutable, makes sense for fast lookup i.e. by the ui
     private Map<Coord, Stop> busStops = new HashMap<>();
     private Map<Coord, Stop> freightStops = new HashMap<>();
 
-    public StopManager(Econ econ) {
+    public StopManager(Econ econ, GameMap map) {
+        this.map = map;
         this.econ = econ;
     }
 
@@ -46,14 +49,12 @@ public class StopManager {
         Coord coords = new Coord(x, y);
 
         if (!busStops.containsKey(coords) && !freightStops.containsKey(coords)) {
-            if (type == CargoType.FREIGHT) {
-                // TODO: Logic to make sure adjacency to facility
-
-                FreightStop newStop = new FreightStop(x, y);
+            if (type == CargoType.FREIGHT && map.isValidStopPlacement(x, y)) {
+                FreightStop newStop = new FreightStop(x, y, map);
                 freightStops.put(new Coord(x, y), newStop);
                 return true; // Success
             }
-            else if (type == CargoType.PASSNGR) {
+            else if (type == CargoType.PASSNGR && map.isRoad(x, y) && !map.isCrossroad(x, y)) {
                 BusStop newStop = new BusStop(x, y, econ);
                 busStops.put(new Coord(x, y), newStop);
                 return true;
@@ -66,14 +67,16 @@ public class StopManager {
     public boolean removeStop(int x, int y) {
         Coord coords = new Coord(x, y);
         if (busStops.containsKey(coords)) {
+            BusStop toRemove = (BusStop) busStops.get(coords);
+            toRemove.active = false;
             busStops.remove(coords);
             return true;
-            // TODO: Find a way to notify the vehicles that the stop no longer exists
         }
         else if (freightStops.containsKey(coords)) {
+            FreightStop toRemove = (FreightStop) freightStops.get(coords);
+            toRemove.active = false;
             freightStops.remove(coords);
             return true;
-            // TODO: Find a way to notify the vehicles that the stop no longer exists
         }
         return false;
     }

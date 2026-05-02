@@ -6,6 +6,9 @@ import com.group12.miata.engine.TrafficLight;
 import com.group12.miata.engine.TrafficLightBuildResult;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.garage.FleetManager;
+import com.group12.miata.logic.transport.CargoType;
+import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.IndustryType;
@@ -52,7 +55,6 @@ public class SwingGameUiController implements GameUiController {
         if (!economy.spendBalance(ROAD_BUILD_COST))
             return UiBuildResult.ERROR_INSUFFICIENT_FUNDS;
         BuildResult r = engine.tryBuildRoad(x, y);
-        // refund if engine rejected for any reason other than forest (engine keeps forest pending)
         if (r != BuildResult.SUCCESS && r != BuildResult.ERROR_FOREST_REQUIRES_EXTRA_PAYMENT)
             economy.addBalance(ROAD_BUILD_COST);
         return toUi(r);
@@ -133,6 +135,53 @@ public class SwingGameUiController implements GameUiController {
             case FAST      -> UiSpeed.FAST;
             case VERY_FAST -> UiSpeed.VERY_FAST;
         };
+    }
+
+    // ── Fleet & stops (Anastasia's feature) ──────────────────────────────────
+    @Override
+    public FleetManager getFleetManager() {
+        return engine.getFleetManager();
+    }
+
+    @Override
+    public StopManager getStopManager() {
+        return engine.getStopManager();
+    }
+
+    @Override
+    public int getVehicleCount() {
+        FleetManager fm = engine.getFleetManager();
+        return fm != null ? fm.getAllVehicles().size() : 0;
+    }
+
+    @Override
+    public int getGarageCount() {
+        FleetManager fm = engine.getFleetManager();
+        return fm != null ? fm.getAllGarages().size() : 0;
+    }
+
+    @Override
+    public int getBusStopCount() {
+        StopManager sm = engine.getStopManager();
+        return sm != null ? sm.getBusStopCount() : 0;
+    }
+
+    @Override
+    public int getFreightStopCount() {
+        StopManager sm = engine.getStopManager();
+        return sm != null ? sm.getFreightStopCount() : 0;
+    }
+
+    @Override
+    public boolean placeBusStop(int x, int y) {
+        StopManager sm = engine.getStopManager();
+        return sm != null && sm.addStop(x, y, CargoType.PASSNGR);
+    }
+
+    @Override
+    public boolean placeFreightStop(int x, int y) {
+        StopManager sm = engine.getStopManager();
+        return sm != null && sm.addStop(x, y, CargoType.FREIGHT);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ import java.awt.Font;
 import java.awt.Point;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -17,7 +18,10 @@ import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -30,9 +34,19 @@ import javax.swing.Timer;
 import javax.swing.border.BevelBorder;
 import javax.swing.border.EmptyBorder;
 
+import com.group12.miata.engine.Direction;
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.logic.garage.FleetManager;
+import com.group12.miata.logic.garage.GarageClass;
+import com.group12.miata.logic.transport.BusStop;
+import com.group12.miata.logic.transport.CargoType;
+import com.group12.miata.logic.transport.FreightStop;
+import com.group12.miata.logic.transport.Stop;
+import com.group12.miata.logic.transport.StopManager;
+import com.group12.miata.logic.vehicles.Vehicle;
+import com.group12.miata.logic.vehicles.VehicleModels;
 import com.group12.miata.map.GameMap;
 
 public class MainWindow extends JFrame {
@@ -89,6 +103,15 @@ public class MainWindow extends JFrame {
     private final Set<String> discoveredRouteKeys;
 
     private UiMode currentMode = UiMode.INSPECT;
+
+    // ── Fleet management (Anastasia's feature) ──────────────────────────────
+    private final JButton busStopButton;
+    private final JButton freightStopButton;
+    private final JButton routePointButton;
+    private JComboBox<VehicleModels> buyModelCombo;
+    private JComboBox<VehicleChoice> vehicleRouteCombo;
+    private JLabel fleetInfoLabel;
+    private final List<Stop> pendingRouteStops = new ArrayList<>();
 
     public MainWindow(GameEngine engine, GameMap map, EconManager economy,
                       TrafficLightManager trafficLightManager) {
@@ -181,12 +204,18 @@ public class MainWindow extends JFrame {
         bulldozeButton     = createToolButton("💣 Bulldoze");
         trafficButton      = createToolButton("� Traffic");
         economyButton      = createToolButton("� Economy");
+        busStopButton      = createToolButton("🚏 Bus Stp");
+        freightStopButton  = createToolButton("📦 Freight");
+        routePointButton   = createToolButton("📍 Route");
         inspectButton.setToolTipText("Inspect tiles and review local information.");
         buildRoadButton.setToolTipText("Build roads to connect cities and industry.");
         trafficLightButton.setToolTipText("Place a traffic light on a crossroads ($500).");
         bulldozeButton.setToolTipText("Planned: remove placed infrastructure.");
         trafficButton.setToolTipText("Planned: monitor traffic flow.");
         economyButton.setToolTipText("Planned: review finances and demand.");
+        busStopButton.setToolTipText("Place a bus stop on a road tile.");
+        freightStopButton.setToolTipText("Place a freight stop near industry.");
+        routePointButton.setToolTipText("Click stops to build a route, then assign to a vehicle.");
         bulldozeButton.setEnabled(false);
         trafficButton.setEnabled(false);
         economyButton.setEnabled(false);
@@ -219,6 +248,25 @@ public class MainWindow extends JFrame {
         toolSep.setForeground(BORDER);
         toolSep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
         toolbar.add(toolSep);
+        toolbar.add(Box.createVerticalStrut(14));
+
+        JLabel stopsHeader = new JLabel("STOPS");
+        stopsHeader.setForeground(SOFT);
+        stopsHeader.setFont(new Font("Roboto", Font.BOLD, 10));
+        stopsHeader.setAlignmentX(Component.CENTER_ALIGNMENT);
+        toolbar.add(stopsHeader);
+        toolbar.add(Box.createVerticalStrut(8));
+        toolbar.add(busStopButton);
+        toolbar.add(Box.createVerticalStrut(6));
+        toolbar.add(freightStopButton);
+        toolbar.add(Box.createVerticalStrut(6));
+        toolbar.add(routePointButton);
+        toolbar.add(Box.createVerticalStrut(14));
+
+        JSeparator toolSep2 = new JSeparator(SwingConstants.HORIZONTAL);
+        toolSep2.setForeground(BORDER);
+        toolSep2.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        toolbar.add(toolSep2);
         toolbar.add(Box.createVerticalStrut(14));
 
         JLabel viewHeader = new JLabel("VIEW");
@@ -290,6 +338,8 @@ public class MainWindow extends JFrame {
         sideStack.add(new LegendPanel());
         sideStack.add(Box.createVerticalStrut(10));
         sideStack.add(minimapPanel);
+        sideStack.add(Box.createVerticalStrut(10));
+        sideStack.add(buildFleetPanel());
 
         JPanel rightPanel = new JPanel(new BorderLayout());
         rightPanel.setBackground(APP_BG);
@@ -332,6 +382,9 @@ public class MainWindow extends JFrame {
         inspectButton.addActionListener(e -> setMode(UiMode.INSPECT));
         buildRoadButton.addActionListener(e -> setMode(UiMode.BUILD_ROAD));
         trafficLightButton.addActionListener(e -> setMode(UiMode.PLACE_TRAFFIC_LIGHT));
+        busStopButton.addActionListener(e -> setMode(UiMode.PLACE_BUS_STOP));
+        freightStopButton.addActionListener(e -> setMode(UiMode.PLACE_FREIGHT_STOP));
+        routePointButton.addActionListener(e -> setMode(UiMode.ADD_ROUTE_POINT));
 
         pauseButton.addActionListener(e -> { controller.setSpeed(UiSpeed.PAUSED);    refreshSpeedState(); showStatusMessage("⏸  Simulation paused."); });
         normalButton.addActionListener(e -> { controller.setSpeed(UiSpeed.NORMAL);   refreshSpeedState(); showStatusMessage("▶  Speed: Normal."); });
@@ -346,6 +399,9 @@ public class MainWindow extends JFrame {
             case INSPECT             -> { setActiveToolButton(inspectButton);      showStatusMessage("🔍  Inspect mode — click any tile."); }
             case BUILD_ROAD          -> { setActiveToolButton(buildRoadButton);    showStatusMessage("🛤  Road mode — click empty tiles to build. Cost: " + formatCurrency(controller.getRoadBuildCost()) + " each."); }
             case PLACE_TRAFFIC_LIGHT -> { setActiveToolButton(trafficLightButton); showStatusMessage("🚦  Traffic Light mode — click a crossroads to place. Cost: " + formatCurrency(controller.getTrafficLightCost())); }
+            case PLACE_BUS_STOP      -> { setActiveToolButton(busStopButton);      showStatusMessage("🚏  Bus Stop mode — click a road tile to place."); }
+            case PLACE_FREIGHT_STOP  -> { setActiveToolButton(freightStopButton);  showStatusMessage("📦  Freight Stop mode — click near industry to place."); }
+            case ADD_ROUTE_POINT     -> { setActiveToolButton(routePointButton);   showStatusMessage("📍  Route mode — click stops to add to pending route."); }
         }
         refreshHud();
     }
@@ -508,6 +564,9 @@ public class MainWindow extends JFrame {
         resetSquareButton(bulldozeButton);
         resetSquareButton(trafficButton);
         resetSquareButton(economyButton);
+        resetSquareButton(busStopButton);
+        resetSquareButton(freightStopButton);
+        resetSquareButton(routePointButton);
     }
 
     private void resetRectButton(JButton button) {
@@ -908,5 +967,248 @@ public class MainWindow extends JFrame {
         if (!objectiveGoal.completed && isObjectiveConnected()) {
             objectiveGoal.completed = true;
         }
+    }
+
+    // ── Fleet Management Panel (Anastasia's feature) ─────────────────────────
+
+    private JPanel buildFleetPanel() {
+        JPanel fleetPanel = new JPanel();
+        fleetPanel.setLayout(new BoxLayout(fleetPanel, BoxLayout.Y_AXIS));
+        fleetPanel.setBackground(PANEL_BG);
+        fleetPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createBevelBorder(BevelBorder.RAISED, BEVEL_HI, BEVEL_LO),
+                new EmptyBorder(10, 12, 10, 12)
+        ));
+
+        // Header
+        JPanel fHeader = new JPanel(new BorderLayout());
+        fHeader.setBackground(new Color(18, 80, 60));
+        fHeader.setBorder(new EmptyBorder(6, 12, 6, 12));
+        JLabel fTitle = new JLabel("🚌  FLEET MANAGER");
+        fTitle.setForeground(ACTIVE);
+        fTitle.setFont(new Font("Roboto", Font.BOLD, 13));
+        fHeader.add(fTitle, BorderLayout.WEST);
+        fleetPanel.add(fHeader);
+
+        JPanel fBody = new JPanel();
+        fBody.setLayout(new BoxLayout(fBody, BoxLayout.Y_AXIS));
+        fBody.setOpaque(false);
+        fBody.setBorder(new EmptyBorder(10, 4, 10, 4));
+
+        // Fleet info
+        fleetInfoLabel = new JLabel();
+        fleetInfoLabel.setForeground(MUTED);
+        fleetInfoLabel.setFont(new Font("Roboto", Font.PLAIN, 11));
+        fBody.add(fleetInfoLabel);
+        fBody.add(Box.createVerticalStrut(8));
+
+        // Buy vehicle combo
+        JLabel buyLabel = new JLabel("BUY VEHICLE");
+        buyLabel.setForeground(SOFT);
+        buyLabel.setFont(new Font("Roboto", Font.BOLD, 10));
+        fBody.add(buyLabel);
+        fBody.add(Box.createVerticalStrut(4));
+
+        FleetManager fm = controller.getFleetManager();
+        if (fm != null) {
+            buyModelCombo = new JComboBox<>(fm.listVehicleModels().toArray(new VehicleModels[0]));
+        } else {
+            buyModelCombo = new JComboBox<>();
+        }
+        buyModelCombo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        buyModelCombo.setBackground(Color.WHITE);
+        buyModelCombo.setForeground(Color.BLACK);
+        buyModelCombo.setFont(new Font("Roboto", Font.PLAIN, 11));
+        fBody.add(buyModelCombo);
+        fBody.add(Box.createVerticalStrut(6));
+
+        JButton buyBtn = new JButton("Buy Selected");
+        styleFleetButton(buyBtn, ACTIVE_BG, ACTIVE);
+        buyBtn.addActionListener(e -> buySelectedVehicle());
+        fBody.add(buyBtn);
+        fBody.add(Box.createVerticalStrut(10));
+
+        // Vehicle route assignment
+        JLabel routeLabel = new JLabel("ASSIGN ROUTE");
+        routeLabel.setForeground(SOFT);
+        routeLabel.setFont(new Font("Roboto", Font.BOLD, 10));
+        fBody.add(routeLabel);
+        fBody.add(Box.createVerticalStrut(4));
+
+        vehicleRouteCombo = new JComboBox<>();
+        vehicleRouteCombo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        vehicleRouteCombo.setBackground(Color.WHITE);
+        vehicleRouteCombo.setForeground(Color.BLACK);
+        vehicleRouteCombo.setFont(new Font("Roboto", Font.PLAIN, 11));
+        fBody.add(vehicleRouteCombo);
+        fBody.add(Box.createVerticalStrut(6));
+
+        JButton assignBtn = new JButton("Assign Route");
+        styleFleetButton(assignBtn, new Color(18, 100, 70), TEXT);
+        assignBtn.addActionListener(e -> assignRouteToVehicle());
+        fBody.add(assignBtn);
+        fBody.add(Box.createVerticalStrut(4));
+
+        JButton clearBtn = new JButton("Clear Route");
+        styleFleetButton(clearBtn, PANEL_BLOCK, MUTED);
+        clearBtn.addActionListener(e -> { pendingRouteStops.clear(); showStatusMessage("📍  Pending route cleared."); refreshFleetInfo(); });
+        fBody.add(clearBtn);
+
+        fleetPanel.add(fBody);
+        refreshFleetInfo();
+
+        // Periodic fleet refresh
+        Timer fleetTimer = new Timer(500, e -> refreshFleetInfo());
+        fleetTimer.start();
+
+        return fleetPanel;
+    }
+
+    private void styleFleetButton(JButton btn, Color bg, Color fg) {
+        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        btn.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btn.setFocusPainted(false);
+        btn.setBackground(bg);
+        btn.setForeground(fg);
+        btn.setFont(new Font("Roboto", Font.BOLD, 11));
+        btn.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createBevelBorder(BevelBorder.RAISED, BEVEL_HI, BEVEL_LO),
+                new EmptyBorder(5, 8, 5, 8)
+        ));
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+    }
+
+    private void refreshFleetInfo() {
+        int vehicles = controller.getVehicleCount();
+        int garages = controller.getGarageCount();
+        int busStops = controller.getBusStopCount();
+        int freightStops = controller.getFreightStopCount();
+        fleetInfoLabel.setText("<html>" +
+                "Vehicles: <b>" + vehicles + "</b> | " +
+                "Garages: <b>" + garages + "</b><br>" +
+                "Bus stops: <b>" + busStops + "</b> | " +
+                "Freight: <b>" + freightStops + "</b><br>" +
+                "Route pts: <b>" + pendingRouteStops.size() + "</b>" +
+                "</html>");
+        refreshVehicleRouteCombo();
+    }
+
+    private void refreshVehicleRouteCombo() {
+        FleetManager fm = controller.getFleetManager();
+        if (fm == null) return;
+
+        Integer selectedId = null;
+        VehicleChoice current = (VehicleChoice) vehicleRouteCombo.getSelectedItem();
+        if (current != null) selectedId = current.id;
+
+        List<Vehicle> vehicles = new ArrayList<>(fm.getAllVehicles());
+        vehicles.sort(Comparator.comparingInt(Vehicle::getId));
+
+        DefaultComboBoxModel<VehicleChoice> model = new DefaultComboBoxModel<>();
+        for (Vehicle v : vehicles) {
+            model.addElement(new VehicleChoice(
+                    v.getId(),
+                    "#" + v.getId() + " " + v.getModel() + " (" + v.getState() + ")"
+            ));
+        }
+        vehicleRouteCombo.setModel(model);
+
+        if (selectedId != null) {
+            for (int i = 0; i < model.getSize(); i++) {
+                if (model.getElementAt(i).id == selectedId) {
+                    vehicleRouteCombo.setSelectedIndex(i);
+                    break;
+                }
+            }
+        }
+    }
+
+    private void buySelectedVehicle() {
+        FleetManager fm = controller.getFleetManager();
+        if (fm == null) { showStatusMessage("⚠  Fleet manager not available."); return; }
+
+        VehicleModels model = (VehicleModels) buyModelCombo.getSelectedItem();
+        if (model == null) { showStatusMessage("⚠  Select a vehicle model first."); return; }
+
+        boolean ok = fm.buyVehicle(model);
+        if (ok) {
+            showStatusMessage("🚌  Bought: " + model.getSpecs().model() + " ($" + model.getSpecs().price() + ")");
+        } else {
+            showStatusMessage("⚠  Cannot buy — insufficient funds.");
+        }
+        refreshFleetInfo();
+        refreshHud();
+    }
+
+    /** Called when user clicks the map in PLACE_BUS_STOP or PLACE_FREIGHT_STOP mode. */
+    public void handleStopPlacement(int x, int y) {
+        if (currentMode == UiMode.PLACE_BUS_STOP) {
+            boolean ok = controller.placeBusStop(x, y);
+            showStatusMessage(ok ? "🚏  Bus stop placed at (" + x + "," + y + ")."
+                    : "⚠  Cannot place bus stop there. Needs a non-crossroad road tile.");
+        } else if (currentMode == UiMode.PLACE_FREIGHT_STOP) {
+            boolean ok = controller.placeFreightStop(x, y);
+            showStatusMessage(ok ? "📦  Freight stop placed at (" + x + "," + y + ")."
+                    : "⚠  Cannot place freight stop there.");
+        } else if (currentMode == UiMode.ADD_ROUTE_POINT) {
+            StopManager sm = controller.getStopManager();
+            if (sm == null) { showStatusMessage("⚠  Stop manager not available."); return; }
+            Stop stop = sm.getStopAt(x, y);
+            if (stop == null) {
+                showStatusMessage("⚠  No stop at (" + x + "," + y + "). Place a stop first.");
+                return;
+            }
+            if (!pendingRouteStops.isEmpty() && pendingRouteStops.get(0).getType() != stop.getType()) {
+                showStatusMessage("⚠  Cannot mix bus and freight stops in one route.");
+                return;
+            }
+            pendingRouteStops.add(stop);
+            showStatusMessage("📍  Route point " + pendingRouteStops.size() + " added at (" + x + "," + y + ").");
+        }
+        refreshFleetInfo();
+        refreshHud();
+    }
+
+    private void assignRouteToVehicle() {
+        FleetManager fm = controller.getFleetManager();
+        if (fm == null) { showStatusMessage("⚠  Fleet manager not available."); return; }
+
+        VehicleChoice sel = (VehicleChoice) vehicleRouteCombo.getSelectedItem();
+        if (sel == null) { showStatusMessage("⚠  Select a vehicle first."); return; }
+        if (pendingRouteStops.size() < 2) { showStatusMessage("⚠  Add at least 2 stops to the route first."); return; }
+
+        Stop first = pendingRouteStops.get(0);
+        boolean ok;
+        if (first.getType() == CargoType.PASSNGR) {
+            List<BusStop> stops = new ArrayList<>();
+            for (Stop s : pendingRouteStops) {
+                if (!(s instanceof BusStop)) { showStatusMessage("⚠  Mixed stop types."); return; }
+                stops.add((BusStop) s);
+            }
+            ok = fm.assignPassngrRoute(sel.id, stops, true);
+        } else {
+            List<FreightStop> stops = new ArrayList<>();
+            for (Stop s : pendingRouteStops) {
+                if (!(s instanceof FreightStop)) { showStatusMessage("⚠  Mixed stop types."); return; }
+                stops.add((FreightStop) s);
+            }
+            ok = fm.assignFreightRoute(sel.id, stops, true);
+        }
+
+        if (ok) {
+            showStatusMessage("✅  Route assigned to vehicle #" + sel.id + ".");
+            pendingRouteStops.clear();
+        } else {
+            showStatusMessage("⚠  Could not assign route. Are the stops connected by roads?");
+        }
+        refreshFleetInfo();
+        refreshHud();
+    }
+
+    private static class VehicleChoice {
+        final int id;
+        final String label;
+        VehicleChoice(int id, String label) { this.id = id; this.label = label; }
+        @Override public String toString() { return label; }
     }
 }

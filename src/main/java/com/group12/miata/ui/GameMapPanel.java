@@ -99,6 +99,9 @@ public class GameMapPanel extends JPanel {
             case INSPECT -> handleInspectClick(x, y);
             case BUILD_ROAD -> handleBuildRoadClick(x, y);
             case PLACE_TRAFFIC_LIGHT -> handlePlaceTrafficLightClick(x, y);
+            case PLACE_BUS_STOP, PLACE_FREIGHT_STOP, ADD_ROUTE_POINT -> {
+                if (mainWindow != null) mainWindow.handleStopPlacement(x, y);
+            }
         }
 
         hudRefresh.run();

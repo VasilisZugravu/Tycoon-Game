@@ -22,6 +22,9 @@ public class Main {
         TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(trafficLightManager);
 
+        // Initialize fleet and stop managers (Anastasia's feature)
+        engine.initializeManagers();
+
         Thread engineThread = new Thread(engine);
         engineThread.start();
 
@@ -61,8 +64,6 @@ public class Main {
         }
         scanner.close();
 
-        // Keep main thread alive until the engine stops (e.g. window closed via EXIT_ON_CLOSE)
         try { engineThread.join(); } catch (InterruptedException ignored) {}
     }
 }
-// fixed main
