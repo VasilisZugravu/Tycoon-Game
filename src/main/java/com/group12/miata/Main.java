@@ -2,11 +2,11 @@ package com.group12.miata;
 
 import java.util.Scanner;
 
-import com.group12.miata.map.GameMap;
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.EconManager;
+import com.group12.miata.map.GameMap;
 import com.group12.miata.ui.MainWindow;
 
 public class Main {
@@ -22,14 +22,17 @@ public class Main {
         TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(trafficLightManager);
 
+        // Initialize fleet and stop managers (Anastasia's feature)
+        engine.initializeManagers();
+
         Thread engineThread = new Thread(engine);
         engineThread.start();
 
-        MainWindow window = new MainWindow(engine, map);
+        MainWindow window = new MainWindow(engine, map, economy, trafficLightManager);
         window.showWindow();
 
         Scanner scanner = new Scanner(System.in);
-        while (true) {
+        while (scanner.hasNextLine()) {
             String input = scanner.nextLine().trim().toLowerCase();
             switch (input) {
                 case "pause":
@@ -59,5 +62,8 @@ public class Main {
                     System.out.println("Unknown command. Try: normal | fast | veryfast | pause | payforest yes | payforest no | quit");
             }
         }
+        scanner.close();
+
+        try { engineThread.join(); } catch (InterruptedException ignored) {}
     }
 }
