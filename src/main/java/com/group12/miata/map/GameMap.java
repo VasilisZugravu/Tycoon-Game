@@ -1,5 +1,7 @@
 package com.group12.miata.map;
 
+import com.group12.miata.logic.city.City;
+import com.group12.miata.logic.industries.Industry;
 import java.util.Random;
 
 public class GameMap implements TileTypeQueryService {
@@ -276,6 +278,45 @@ public class GameMap implements TileTypeQueryService {
         }
         return AdjacentTileType.NONE;
     }
+<<<<<<< HEAD
+=======
+
+    @Override
+    public City getCityAt(int x, int y) {
+        if (!isInBounds(x, y) || !isRoad(x, y)) {
+            return null;
+        }
+
+        City city = isInBounds(x, y - 1) ? grid[x][y - 1].getCity() : null;
+        if (city != null) return city;
+
+        city = isInBounds(x, y + 1) ? grid[x][y + 1].getCity() : null;
+        if (city != null) return city;
+
+        city = isInBounds(x - 1, y) ? grid[x - 1][y].getCity() : null;
+        if (city != null) return city;
+
+        return isInBounds(x + 1, y) ? grid[x + 1][y].getCity() : null;
+    }
+
+    @Override
+    public Industry getIndustryAt(int x, int y) {
+        if (!isInBounds(x, y) || !isRoad(x, y)) {
+            return null;
+        }
+
+        Industry industry = isInBounds(x, y - 1) ? grid[x][y - 1].getIndustry() : null;
+        if (industry != null) return industry;
+
+        industry = isInBounds(x, y + 1) ? grid[x][y + 1].getIndustry() : null;
+        if (industry != null) return industry;
+
+        industry = isInBounds(x - 1, y) ? grid[x - 1][y].getIndustry() : null;
+        if (industry != null) return industry;
+
+        return isInBounds(x + 1, y) ? grid[x + 1][y].getIndustry() : null;
+    }
+>>>>>>> develop
 }
 
 
