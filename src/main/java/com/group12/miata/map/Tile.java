@@ -10,6 +10,7 @@ public class Tile {
     private IndustryType industryType;
     private City city;
     private Industry industry;
+    private boolean cityDriveable;
 
     public Tile(int x, int y) {
         this.x = x;
@@ -18,6 +19,7 @@ public class Tile {
         this.industryType = IndustryType.NONE;
         this.city = null;
         this.industry = null;
+        this.cityDriveable = false;
     }
 
     public TileType getType() { return type; }
@@ -34,4 +36,7 @@ public class Tile {
 
     public Industry getIndustry() { return industry; }
     public void setIndustry(Industry industry) { this.industry = industry; }
+
+    public boolean isCityDriveable() { return cityDriveable; }
+    public void setCityDriveable(boolean cityDriveable) { this.cityDriveable = cityDriveable; }
 }

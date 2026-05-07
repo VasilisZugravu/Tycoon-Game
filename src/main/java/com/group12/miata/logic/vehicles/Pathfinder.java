@@ -67,16 +67,16 @@ public class Pathfinder {
         int x = lane.x();
         int y = lane.y();
 
-        if (gameMap.isRoad(x + 1, y)) {
+        if (gameMap.isDriveable(x + 1, y)) {
             neighbors.add(new Lane(x + 1, y, Direction.EAST));
         }
-        if (gameMap.isRoad(x - 1, y)) {
+        if (gameMap.isDriveable(x - 1, y)) {
             neighbors.add(new Lane(x - 1, y, Direction.WEST));
         }
-        if (gameMap.isRoad(x, y + 1)) {
+        if (gameMap.isDriveable(x, y + 1)) {
             neighbors.add(new Lane(x, y + 1, Direction.SOUTH));
         }
-        if (gameMap.isRoad(x, y - 1)) {
+        if (gameMap.isDriveable(x, y - 1)) {
             neighbors.add(new Lane(x, y - 1, Direction.NORTH));
         }
 

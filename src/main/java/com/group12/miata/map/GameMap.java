@@ -192,9 +192,13 @@ public class GameMap implements TileTypeQueryService {
     }
 
     public void placeCity(int startX, int startY, int cityWidth, int cityHeight) {
+        int midX = startX + cityWidth / 2;
+        int midY = startY + cityHeight / 2;
         for (int i = startX; i < Math.min(startX + cityWidth, width); i++) {
             for (int j = startY; j < Math.min(startY + cityHeight, height); j++) {
-                grid[i][j].setType(TileType.CITY);
+                Tile tile = grid[i][j];
+                tile.setType(TileType.CITY);
+                tile.setCityDriveable(i == midX || j == midY);
             }
         }
     }
@@ -220,18 +224,31 @@ public class GameMap implements TileTypeQueryService {
         return isInBounds(x, y) && grid[x][y].getType() == TileType.ROAD;
     }
 
-    public boolean isCrossroad(int x, int y) {
-        if (!isRoad(x, y)) {
+    public boolean isDriveable(int x, int y) {
+        if (!isInBounds(x, y)) {
             return false;
         }
 
-        int roadNeighbors = 0;
-        if (isRoad(x - 1, y)) roadNeighbors++;
-        if (isRoad(x + 1, y)) roadNeighbors++;
-        if (isRoad(x, y - 1)) roadNeighbors++;
-        if (isRoad(x, y + 1)) roadNeighbors++;
+        Tile tile = grid[x][y];
+        if (tile.getType() == TileType.ROAD) {
+            return true;
+        }
 
-        return roadNeighbors >= 3;
+        return tile.getType() == TileType.CITY && tile.isCityDriveable();
+    }
+
+    public boolean isCrossroad(int x, int y) {
+        if (!isDriveable(x, y)) {
+            return false;
+        }
+
+        int driveableNeighbors = 0;
+        if (isDriveable(x - 1, y)) driveableNeighbors++;
+        if (isDriveable(x + 1, y)) driveableNeighbors++;
+        if (isDriveable(x, y - 1)) driveableNeighbors++;
+        if (isDriveable(x, y + 1)) driveableNeighbors++;
+
+        return driveableNeighbors >= 3;
     }
 
     public int getWidth() {
