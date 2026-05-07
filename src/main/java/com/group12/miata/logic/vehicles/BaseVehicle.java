@@ -84,7 +84,6 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
     @Override
     public void onTick(TickContext context) {
         long currentTick = context.currentTick();
-        System.out.println(this.health);
 
         if (this.lastRun == currentTick) {
             return;
@@ -183,7 +182,7 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
         Lane nextLane = route.peek();
 
-        if (!gameMap.isRoad(nextLane.x(), nextLane.y())) {
+        if (!gameMap.isDriveable(nextLane.x(), nextLane.y())) {
             state = VehicleState.BLOCKED;
             return false;
         }
