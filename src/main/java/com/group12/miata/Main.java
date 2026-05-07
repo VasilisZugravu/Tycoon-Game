@@ -1,7 +1,6 @@
 package com.group12.miata;
 
 import java.util.Scanner;
-
 import com.group12.miata.map.GameMap;
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
@@ -11,7 +10,6 @@ import com.group12.miata.ui.MainWindow;
 
 public class Main {
     public static void main(String[] args) {
-
         System.out.println("Mini Transport Tycoon");
         System.out.println("Commands: normal | fast | veryfast | pause | payforest yes | payforest no | quit");
 
@@ -25,7 +23,7 @@ public class Main {
         Thread engineThread = new Thread(engine);
         engineThread.start();
 
-        MainWindow window = new MainWindow(engine, map);
+        MainWindow window = new MainWindow(engine, map, economy);
         window.showWindow();
 
         Scanner scanner = new Scanner(System.in);
