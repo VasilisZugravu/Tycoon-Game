@@ -10,15 +10,19 @@ import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.logic.economy.Econ;
 import com.group12.miata.logic.garage.FleetManager;
+import com.group12.miata.logic.industries.Industry;
+import com.group12.miata.logic.city.City;
 import com.group12.miata.logic.transport.BusStop;
 import com.group12.miata.logic.transport.CargoType;
 import com.group12.miata.logic.transport.FreightStop;
+import com.group12.miata.logic.transport.FreightType;
 import com.group12.miata.logic.transport.Stop;
 import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.logic.vehicles.Vehicle;
 import com.group12.miata.logic.vehicles.VehicleModels;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
+import com.group12.miata.map.IndustryType;
 
 public class MainWindow extends JFrame {
 
@@ -29,7 +33,7 @@ public class MainWindow extends JFrame {
     private final StopManager stopManager;
     private MapPanel mapPanel;
 
-    private JLabel statusLabel, fundsLabel, speedLabel, fleetInfoLabel;
+    private JLabel statusLabel, fundsLabel, speedLabel, fleetInfoLabel, tileInfoLabel;
     private JComboBox<VehicleModels> buyCombo;
     private JComboBox<String> vehicleCombo;
     private final List<Stop> pendingRoute = new ArrayList<>();
@@ -204,6 +208,16 @@ public class MainWindow extends JFrame {
         clearBtn.addActionListener(e -> { pendingRoute.clear(); status("Route points cleared."); });
         fc.add(clearBtn);
 
+        // Tile info card
+        JPanel tileCard = card();
+        tileCard.add(title("Tile Inspector"));
+        tileCard.add(Box.createVerticalStrut(6));
+        tileInfoLabel = new JLabel("<html><i>Click a tile in Inspect mode</i></html>");
+        tileInfoLabel.setForeground(TEXT);
+        tileInfoLabel.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        tileInfoLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        tileCard.add(tileInfoLabel);
+
         // Legend
         JPanel lg = card();
         lg.add(title("Map Legend"));
@@ -217,7 +231,9 @@ public class MainWindow extends JFrame {
         lg.add(legendRow(new Color(220,150,30), "Freight stop"));
         lg.add(legendRow(new Color(190,110,220), "Garage"));
 
-        sb.add(fc); sb.add(Box.createVerticalStrut(10)); sb.add(lg);
+        sb.add(fc); sb.add(Box.createVerticalStrut(10));
+        sb.add(tileCard); sb.add(Box.createVerticalStrut(10));
+        sb.add(lg);
 
         JScrollPane sp = new JScrollPane(sb);
         sp.setPreferredSize(new Dimension(260, 0));
@@ -259,7 +275,45 @@ public class MainWindow extends JFrame {
             }
             case INSPECT -> {
                 TileType t = map.getTile(x, y).getType();
-                status("Tile (" + x + "," + y + "): " + t);
+                StringBuilder info = new StringBuilder("<html>");
+                info.append("<b>Tile (").append(x).append(", ").append(y).append(")</b><br>");
+                info.append("Type: ").append(t).append("<br>");
+
+                if (t == TileType.INDUSTRY) {
+                    Industry ind = map.getIndustryAt(x, y);
+                    if (ind != null) {
+                        info.append("<br><b>").append(ind.getType()).append("</b><br>");
+                        info.append("Kind: ").append(ind.getKind()).append("<br>");
+                        if (!ind.getInputs().isEmpty()) {
+                            info.append("<br>Inputs:<br>");
+                            for (FreightType ft : ind.getInputs())
+                                info.append("  ").append(ft).append(": ").append(ind.getStoredAmount(ft))
+                                    .append(" (space: ").append(ind.getEmptySpace(ft)).append(")<br>");
+                        }
+                        if (!ind.getOutputs().isEmpty()) {
+                            info.append("<br>Outputs:<br>");
+                            for (FreightType ft : ind.getOutputs())
+                                info.append("  ").append(ft).append(": ").append(ind.getStoredAmount(ft))
+                                    .append(" (space: ").append(ind.getEmptySpace(ft)).append(")<br>");
+                        }
+                    }
+                } else if (t == TileType.CITY) {
+                    City city = map.getCityAt(x, y);
+                    if (city != null) {
+                        info.append("<br><b>City Zone</b><br>");
+                        info.append("Generates passenger demand<br>");
+                    }
+                } else if (t == TileType.ROAD) {
+                    info.append("Part of road network<br>");
+                    Stop s = findStop(x, y);
+                    if (s != null) info.append("Has stop: ").append(s instanceof BusStop ? "Bus" : "Freight").append("<br>");
+                } else if (t == TileType.FOREST) {
+                    info.append("Build cost: extra clearing fee<br>");
+                }
+
+                info.append("</html>");
+                tileInfoLabel.setText(info.toString());
+                status("Inspecting tile (" + x + "," + y + "): " + t);
             }
             default -> {}
         }
@@ -371,7 +425,7 @@ public class MainWindow extends JFrame {
         int sel = vehicleCombo.getSelectedIndex();
         vehicleCombo.removeAllItems();
         if (fleetManager != null) for (Vehicle v : fleetManager.getAllVehicles())
-            vehicleCombo.addItem("#" + v.getId() + " " + v.getModel() + " (" + v.getState() + ")");
+            vehicleCombo.addItem("#" + v.getId() + " " + v.getModel() + " [" + v.getType() + "] cap:" + v.getCapacity() + " (" + v.getState() + ")");
         if (sel >= 0 && sel < vehicleCombo.getItemCount()) vehicleCombo.setSelectedIndex(sel);
     }
 
