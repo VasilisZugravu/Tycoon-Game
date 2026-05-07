@@ -15,7 +15,7 @@ public class Main {
 
         GameMap map = new GameMap();
         GameEngine engine = new GameEngine(map);
-        EconManager economy = new EconManager(10_000);
+        EconManager economy = new EconManager(40000);
         engine.setEconomy(economy);
         TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(trafficLightManager);

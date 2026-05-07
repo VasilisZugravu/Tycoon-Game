@@ -132,6 +132,11 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
             }
 
             if (!stopSequence.isEmpty()) {
+                if (currentLane == null) {
+                    route = nextStop();
+                    return false;
+                }
+
                 Stop reachedStop = stopSequence.poll();
 
                 if (reachedStop.isActive()) {
@@ -139,12 +144,18 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
                     ticksRemaining = 3; // 3 second wait at a stop
                     onStop(reachedStop);
 
-                    if (newSequence.isEmpty()) { // No new itinerary has been assigned, continue circular stops
+                    if (newSequence.isEmpty() && !idleRequested) { // No new itinerary has been assigned, continue circular stops
                         stopSequence.add(reachedStop);
                     }
                 }
 
                 if (stopSequence.isEmpty() && !newSequence.isEmpty()) { // New itinerary has been assigned and we have finished the current
+                    if (idleRequested){
+                        newSequence.clear();
+                        goIdle();
+                        return false;
+                    }
+
                     stopSequence.addAll(newSequence);
                     newSequence.clear();
                 }
@@ -171,7 +182,7 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
         Lane nextLane = route.peek();
 
-        if (!gameMap.isRoad(nextLane.x(), nextLane.y())) {
+        if (!gameMap.isDriveable(nextLane.x(), nextLane.y())) {
             state = VehicleState.BLOCKED;
             return false;
         }
@@ -262,7 +273,9 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
             newSequence.addAll(stops);
         }
 
+        // Vehicle is just now spawning on the road
         if (state == VehicleState.IDLE && !stopSequence.isEmpty()) {
+            route = nextStop();
             state = VehicleState.WAIT;
         }
     }
@@ -290,9 +303,10 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
     @Override
     public void forceIdleNow() {
         clearAllRoutes();
+        resetCargo();
         this.idleRequested = false;
         this.state = VehicleState.IDLE;
-        this.currentLane = null;
+        fleetManager.vehicleGoIdle(this.id);
     }
 
     @Override
@@ -334,7 +348,7 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
         route.clear();
         if (!stopSequence.isEmpty()) {
-            route = nextStop();
+            // route = nextStop();
             state = VehicleState.WAIT;
         } else {
             state = VehicleState.IDLE;
@@ -356,14 +370,14 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
     private void goIdle() {
         clearAllRoutes();
+        resetCargo();
         idleRequested = false;
         state = VehicleState.IDLE;
-        currentLane = null;
-
         fleetManager.vehicleGoIdle(this.id);
     }
 
     protected abstract void onStop(Stop stop);
+    protected abstract void resetCargo();
 
     // Informational functions
     @Override

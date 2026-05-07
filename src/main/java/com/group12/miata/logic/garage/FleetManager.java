@@ -126,6 +126,7 @@ public class FleetManager implements Fleet{
 
         trafficController.removeVehicle(vehicle);
         vehicle.setCurrentLane(null);
+
         return true;
     }
 
