@@ -23,6 +23,12 @@ public class Truck extends BaseVehicle {
         }
     }
 
+   @Override
+   protected void resetCargo() {
+       this.freightCarrying = null;
+       this.fillLevel = 0;
+   }
+
     private void loadFreight(FreightStop stop) {
         int loaded = stop.loadFreight(freightCarrying, this.getCapacity() - fillLevel);
 

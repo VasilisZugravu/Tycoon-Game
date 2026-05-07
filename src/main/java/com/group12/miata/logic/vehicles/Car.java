@@ -22,4 +22,9 @@ public class Car extends BaseVehicle {
         }
     }
 
+    @Override
+    protected void resetCargo() {
+        this.passengers = 0;
+    }
+
 }

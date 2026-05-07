@@ -22,4 +22,9 @@ public class Bus extends BaseVehicle {
             // Stop probably removed, skip...
         }
     }
+
+    @Override
+    protected void resetCargo() {
+        this.passengers = 0;
+    }
 }
