@@ -171,7 +171,7 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
         Lane nextLane = route.peek();
 
-        if (!gameMap.isRoad(nextLane.x(), nextLane.y())) {
+        if (!gameMap.isDriveable(nextLane.x(), nextLane.y())) {
             state = VehicleState.BLOCKED;
             return false;
         }
