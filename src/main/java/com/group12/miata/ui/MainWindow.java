@@ -3,267 +3,445 @@ package com.group12.miata.ui;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.group12.miata.engine.GameEngine;
 import com.group12.miata.engine.GameSpeed;
+import com.group12.miata.logic.economy.Econ;
 import com.group12.miata.logic.garage.FleetManager;
+import com.group12.miata.logic.transport.BusStop;
+import com.group12.miata.logic.transport.CargoType;
+import com.group12.miata.logic.transport.FreightStop;
+import com.group12.miata.logic.transport.Stop;
+import com.group12.miata.logic.transport.StopManager;
+import com.group12.miata.logic.vehicles.Vehicle;
 import com.group12.miata.logic.vehicles.VehicleModels;
 import com.group12.miata.map.GameMap;
+import com.group12.miata.map.TileType;
 
 public class MainWindow extends JFrame {
 
     private final GameEngine engine;
     private final GameMap map;
+    private final Econ economy;
     private final FleetManager fleetManager;
-
-    private JLabel statusLabel;
-    private JLabel fleetLabel;
-    private JLabel messageLabel;
+    private final StopManager stopManager;
     private MapPanel mapPanel;
 
-    private static final Color BG = new Color(24, 27, 32);
-    private static final Color PANEL = new Color(34, 39, 46);
-    private static final Color CARD = new Color(43, 49, 58);
-    private static final Color TEXT = new Color(235, 238, 243);
-    private static final Color MUTED = new Color(160, 168, 178);
-    private static final Color ACCENT = new Color(230, 178, 89);
+    private JLabel statusLabel, fundsLabel, speedLabel, fleetInfoLabel;
+    private JComboBox<VehicleModels> buyCombo;
+    private JComboBox<String> vehicleCombo;
+    private final List<Stop> pendingRoute = new ArrayList<>();
 
-    public MainWindow(GameEngine engine, GameMap map) {
+    private JButton roadBtn, busStopBtn, freightBtn, routeBtn, inspectBtn;
+    private MapPanel.ClickMode currentMode = MapPanel.ClickMode.BUILD_ROAD;
+
+    private static final Color BG     = new Color(24, 27, 32);
+    private static final Color PANEL  = new Color(34, 39, 46);
+    private static final Color CARD   = new Color(43, 49, 58);
+    private static final Color TEXT   = new Color(235, 238, 243);
+    private static final Color MUTED  = new Color(160, 168, 178);
+    private static final Color ACCENT = new Color(230, 178, 89);
+    private static final Color GREEN  = new Color(80, 200, 120);
+    private static final Color RED    = new Color(220, 80, 70);
+
+    public MainWindow(GameEngine engine, GameMap map, Econ economy) {
         this.engine = engine;
         this.map = map;
+        this.economy = economy;
         this.fleetManager = engine.getFleetManager();
+        this.stopManager = engine.getStopManager();
 
-        setTitle("Mini Transport Tycoon");
-        setSize(1120, 820);
+        setTitle("Miata Transport Tycoon");
+        setSize(1200, 850);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());
         getContentPane().setBackground(BG);
 
-        add(createHeader(), BorderLayout.NORTH);
+        add(buildHeader(), BorderLayout.NORTH);
+        add(buildToolbar(), BorderLayout.WEST);
 
-        mapPanel = new MapPanel(this.map, this.engine, this.fleetManager);
-        JScrollPane scrollPane = new JScrollPane(mapPanel);
-        scrollPane.setBorder(new EmptyBorder(16, 16, 16, 8));
-        scrollPane.getViewport().setBackground(BG);
-        scrollPane.setBackground(BG);
+        mapPanel = new MapPanel(map, engine, fleetManager);
+        mapPanel.setExternalClickHandler(this::onMapClick);
+        JScrollPane scroll = new JScrollPane(mapPanel);
+        scroll.setBorder(new EmptyBorder(8, 0, 8, 0));
+        scroll.getViewport().setBackground(BG);
+        add(scroll, BorderLayout.CENTER);
 
-        add(scrollPane, BorderLayout.CENTER);
-        add(createSidebar(), BorderLayout.EAST);
-        add(createBottomBar(), BorderLayout.SOUTH);
+        add(buildSidebar(), BorderLayout.EAST);
+        add(buildStatusBar(), BorderLayout.SOUTH);
 
-        new Timer(250, e -> updateFleetLabel()).start();
-        updateFleetLabel();
+        new Timer(300, e -> refresh()).start();
+        setMode(MapPanel.ClickMode.BUILD_ROAD);
     }
 
-    private JPanel createHeader() {
-        JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(PANEL);
-        header.setBorder(new EmptyBorder(16, 22, 14, 22));
+    // ── Header ────────────────────────────────────────────────────────────────
 
-        JLabel title = new JLabel("Mini Transport Tycoon");
-        title.setForeground(TEXT);
-        title.setFont(new Font("SansSerif", Font.BOLD, 24));
+    private JPanel buildHeader() {
+        JPanel h = new JPanel(new BorderLayout());
+        h.setBackground(PANEL);
+        h.setBorder(new EmptyBorder(10, 18, 10, 18));
 
-        JLabel subtitle = new JLabel("City roads, fleet management and transport simulation");
-        subtitle.setForeground(MUTED);
-        subtitle.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        JLabel title = new JLabel("MIATA TRANSPORT TYCOON");
+        title.setForeground(ACCENT);
+        title.setFont(new Font("SansSerif", Font.BOLD, 18));
 
-        JPanel titleBox = new JPanel(new GridLayout(2, 1, 0, 2));
-        titleBox.setOpaque(false);
-        titleBox.add(title);
-        titleBox.add(subtitle);
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        right.setOpaque(false);
 
-        statusLabel = new JLabel("Speed: NORMAL");
-        statusLabel.setForeground(ACCENT);
-        statusLabel.setFont(new Font("SansSerif", Font.BOLD, 14));
-        statusLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        fundsLabel = new JLabel("$10,000");
+        fundsLabel.setForeground(GREEN);
+        fundsLabel.setFont(new Font("SansSerif", Font.BOLD, 16));
 
-        header.add(titleBox, BorderLayout.WEST);
-        header.add(statusLabel, BorderLayout.EAST);
+        JButton p = smallBtn("⏸"); JButton x1 = smallBtn("1x"); JButton x2 = smallBtn("2x"); JButton x3 = smallBtn("3x");
+        p.addActionListener(e -> { engine.setSpeed(GameSpeed.PAUSE); speedLabel.setText("Paused"); });
+        x1.addActionListener(e -> { engine.setSpeed(GameSpeed.NORMAL); speedLabel.setText("1x"); });
+        x2.addActionListener(e -> { engine.setSpeed(GameSpeed.FAST); speedLabel.setText("2x"); });
+        x3.addActionListener(e -> { engine.setSpeed(GameSpeed.VERY_FAST); speedLabel.setText("3x"); });
 
-        return header;
+        speedLabel = new JLabel("1x");
+        speedLabel.setForeground(MUTED);
+        speedLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
+
+        right.add(fundsLabel); right.add(p); right.add(x1); right.add(x2); right.add(x3); right.add(speedLabel);
+        h.add(title, BorderLayout.WEST);
+        h.add(right, BorderLayout.EAST);
+        return h;
     }
 
-    private JPanel createSidebar() {
-        JPanel sidebar = new JPanel();
-        sidebar.setPreferredSize(new Dimension(260, 0));
-        sidebar.setBackground(BG);
-        sidebar.setBorder(new EmptyBorder(16, 8, 16, 16));
-        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+    // ── Toolbar ───────────────────────────────────────────────────────────────
 
-        JPanel fleetCard = createCard();
-        JLabel fleetTitle = createCardTitle("Fleet Overview");
+    private JPanel buildToolbar() {
+        JPanel tb = new JPanel();
+        tb.setLayout(new BoxLayout(tb, BoxLayout.Y_AXIS));
+        tb.setBackground(PANEL);
+        tb.setBorder(new EmptyBorder(12, 8, 12, 8));
+        tb.setPreferredSize(new Dimension(90, 0));
 
-        fleetLabel = new JLabel("");
-        fleetLabel.setForeground(TEXT);
-        fleetLabel.setFont(new Font("SansSerif", Font.BOLD, 15));
-        fleetLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel lbl = new JLabel("TOOLS");
+        lbl.setForeground(MUTED); lbl.setFont(new Font("SansSerif", Font.BOLD, 10));
+        lbl.setAlignmentX(Component.CENTER_ALIGNMENT);
+        tb.add(lbl); tb.add(Box.createVerticalStrut(10));
 
-        messageLabel = new JLabel("Ready");
-        messageLabel.setForeground(MUTED);
-        messageLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        messageLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        roadBtn    = toolBtn("Road");
+        busStopBtn = toolBtn("Bus Stp");
+        freightBtn = toolBtn("Freight");
+        routeBtn   = toolBtn("Route");
+        inspectBtn = toolBtn("Inspect");
 
-        fleetCard.add(fleetTitle);
-        fleetCard.add(Box.createVerticalStrut(12));
-        fleetCard.add(fleetLabel);
-        fleetCard.add(Box.createVerticalStrut(8));
-        fleetCard.add(messageLabel);
+        roadBtn.addActionListener(e -> setMode(MapPanel.ClickMode.BUILD_ROAD));
+        busStopBtn.addActionListener(e -> setMode(MapPanel.ClickMode.PLACE_BUS_STOP));
+        freightBtn.addActionListener(e -> setMode(MapPanel.ClickMode.PLACE_FREIGHT_STOP));
+        routeBtn.addActionListener(e -> setMode(MapPanel.ClickMode.ADD_ROUTE_POINT));
+        inspectBtn.addActionListener(e -> setMode(MapPanel.ClickMode.INSPECT));
 
-        JPanel legendCard = createCard();
-        legendCard.add(createCardTitle("Map Legend"));
-        legendCard.add(Box.createVerticalStrut(12));
-        legendCard.add(legendItem(new Color(88, 92, 98), "Road"));
-        legendCard.add(legendItem(new Color(74, 120, 210), "City"));
-        legendCard.add(legendItem(new Color(209, 80, 70), "Industry"));
-        legendCard.add(legendItem(new Color(75, 165, 95), "Forest"));
-        legendCard.add(legendItem(new Color(244, 205, 73), "Active vehicle"));
-        legendCard.add(legendItem(new Color(190, 110, 220), "Garage"));
-
-        JPanel helpCard = createCard();
-        helpCard.add(createCardTitle("Controls"));
-        helpCard.add(Box.createVerticalStrut(10));
-        helpCard.add(createSmallText("Click map tiles to build roads."));
-        helpCard.add(Box.createVerticalStrut(6));
-        helpCard.add(createSmallText("Buying a vehicle adds it to the fleet."));
-        helpCard.add(Box.createVerticalStrut(6));
-        helpCard.add(createSmallText("Vehicles appear on roads after route assignment."));
-
-        sidebar.add(fleetCard);
-        sidebar.add(Box.createVerticalStrut(12));
-        sidebar.add(legendCard);
-        sidebar.add(Box.createVerticalStrut(12));
-        sidebar.add(helpCard);
-
-        return sidebar;
-    }
-
-    private JPanel createBottomBar() {
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 12));
-        bottom.setBackground(PANEL);
-        bottom.setBorder(new EmptyBorder(4, 12, 4, 12));
-
-        JButton pauseBtn = createButton("Pause");
-        JButton normalBtn = createButton("Normal");
-        JButton fastBtn = createButton("Fast");
-        JButton veryFastBtn = createButton("Very Fast");
-        JButton buyMiataBtn = createAccentButton("Buy Miata");
-
-        pauseBtn.addActionListener(e -> setSpeed(GameSpeed.PAUSE, "PAUSE"));
-        normalBtn.addActionListener(e -> setSpeed(GameSpeed.NORMAL, "NORMAL"));
-        fastBtn.addActionListener(e -> setSpeed(GameSpeed.FAST, "FAST"));
-        veryFastBtn.addActionListener(e -> setSpeed(GameSpeed.VERY_FAST, "VERY FAST"));
-
-        buyMiataBtn.addActionListener(e -> {
-            boolean bought = fleetManager != null && fleetManager.buyVehicle(VehicleModels.MIATA);
-
-            if (bought) {
-                messageLabel.setText("Bought vehicle: Miata");
-            } else {
-                messageLabel.setText("Could not buy vehicle. Not enough balance?");
-            }
-
-            updateFleetLabel();
-            mapPanel.repaint();
-        });
-
-        bottom.add(pauseBtn);
-        bottom.add(normalBtn);
-        bottom.add(fastBtn);
-        bottom.add(veryFastBtn);
-        bottom.add(buyMiataBtn);
-
-        return bottom;
-    }
-
-    private void setSpeed(GameSpeed speed, String label) {
-        engine.setSpeed(speed);
-        statusLabel.setText("Speed: " + label);
-        messageLabel.setText("Simulation speed changed to " + label);
-    }
-
-    private JPanel createCard() {
-        JPanel card = new JPanel();
-        card.setBackground(CARD);
-        card.setBorder(new EmptyBorder(16, 16, 16, 16));
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return card;
-    }
-
-    private JLabel createCardTitle(String text) {
-        JLabel label = new JLabel(text);
-        label.setForeground(ACCENT);
-        label.setFont(new Font("SansSerif", Font.BOLD, 15));
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return label;
-    }
-
-    private JLabel createSmallText(String text) {
-        JLabel label = new JLabel("<html><body style='width:190px'>" + text + "</body></html>");
-        label.setForeground(MUTED);
-        label.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return label;
-    }
-
-    private JPanel legendItem(Color color, String text) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 3));
-        row.setOpaque(false);
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel swatch = new JLabel();
-        swatch.setOpaque(true);
-        swatch.setBackground(color);
-        swatch.setPreferredSize(new Dimension(14, 14));
-
-        JLabel label = new JLabel(text);
-        label.setForeground(TEXT);
-        label.setFont(new Font("SansSerif", Font.PLAIN, 12));
-
-        row.add(swatch);
-        row.add(label);
-
-        return row;
-    }
-
-    private JButton createButton(String text) {
-        JButton button = new JButton(text);
-        button.setFocusPainted(false);
-        button.setOpaque(true);
-        button.setContentAreaFilled(true);
-        button.setBorderPainted(false);
-        button.setBackground(new Color(67, 76, 89));
-        button.setForeground(TEXT);
-        button.setFont(new Font("SansSerif", Font.BOLD, 12));
-        button.setBorder(new EmptyBorder(9, 18, 9, 18));
-        return button;
-    }
-
-    private JButton createAccentButton(String text) {
-        JButton button = createButton(text);
-        button.setOpaque(true);
-        button.setContentAreaFilled(true);
-        button.setBorderPainted(false);
-        button.setBackground(ACCENT);
-        button.setForeground(new Color(35, 28, 18));
-        return button;
-    }
-
-    private void updateFleetLabel() {
-        if (fleetManager == null) {
-            fleetLabel.setText("Fleet manager unavailable");
-            return;
+        for (JButton b : new JButton[]{roadBtn, busStopBtn, freightBtn, routeBtn, inspectBtn}) {
+            tb.add(b); tb.add(Box.createVerticalStrut(6));
         }
-
-        int vehicleCount = fleetManager.getAllVehicles().size();
-        int garageCount = fleetManager.getAllGarages().size();
-
-        fleetLabel.setText("<html>Vehicles owned: <b>" + vehicleCount + "</b><br>Garages: <b>" + garageCount + "</b></html>");
+        return tb;
     }
 
-    public void showWindow() {
-        setVisible(true);
+    // ── Sidebar ───────────────────────────────────────────────────────────────
+
+    private JScrollPane buildSidebar() {
+        JPanel sb = new JPanel();
+        sb.setBackground(BG);
+        sb.setLayout(new BoxLayout(sb, BoxLayout.Y_AXIS));
+        sb.setBorder(new EmptyBorder(12, 6, 12, 12));
+
+        // Fleet card
+        JPanel fc = card();
+        fc.add(title("Fleet Manager"));
+        fc.add(Box.createVerticalStrut(6));
+        fleetInfoLabel = new JLabel();
+        fleetInfoLabel.setForeground(TEXT);
+        fleetInfoLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        fleetInfoLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        fc.add(fleetInfoLabel);
+        fc.add(Box.createVerticalStrut(8));
+
+        // Buy
+        fc.add(label("BUY VEHICLE"));
+        buyCombo = new JComboBox<>();
+        if (fleetManager != null) for (VehicleModels m : fleetManager.listVehicleModels()) buyCombo.addItem(m);
+        buyCombo.setMaximumSize(new Dimension(230, 26));
+        buyCombo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        fc.add(buyCombo); fc.add(Box.createVerticalStrut(4));
+        JButton buyBtn = accentBtn("Buy Vehicle");
+        buyBtn.addActionListener(e -> doBuy());
+        fc.add(buyBtn); fc.add(Box.createVerticalStrut(10));
+
+        // Vehicle actions
+        fc.add(label("YOUR VEHICLES"));
+        vehicleCombo = new JComboBox<>();
+        vehicleCombo.setMaximumSize(new Dimension(230, 26));
+        vehicleCombo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        fc.add(vehicleCombo); fc.add(Box.createVerticalStrut(4));
+
+        JButton sellBtn = btn("Sell Vehicle");
+        sellBtn.setBackground(RED); sellBtn.setForeground(TEXT);
+        sellBtn.addActionListener(e -> doSell());
+        fc.add(sellBtn); fc.add(Box.createVerticalStrut(3));
+
+        JButton idleBtn = btn("Set Idle");
+        idleBtn.addActionListener(e -> doSetIdle());
+        fc.add(idleBtn); fc.add(Box.createVerticalStrut(10));
+
+        // Route
+        fc.add(label("ASSIGN ROUTE"));
+        fc.add(Box.createVerticalStrut(2));
+        fc.add(smallText("1. Place stops with Bus Stp/Freight tools"));
+        fc.add(smallText("2. Select Route tool, click stops on map"));
+        fc.add(smallText("3. Select vehicle above, click Assign"));
+        fc.add(Box.createVerticalStrut(4));
+
+        JButton assignBtn = btn("Assign Route");
+        assignBtn.addActionListener(e -> doAssignRoute());
+        fc.add(assignBtn); fc.add(Box.createVerticalStrut(3));
+        JButton clearBtn = btn("Clear Route Pts");
+        clearBtn.addActionListener(e -> { pendingRoute.clear(); status("Route points cleared."); });
+        fc.add(clearBtn);
+
+        // Legend
+        JPanel lg = card();
+        lg.add(title("Map Legend"));
+        lg.add(Box.createVerticalStrut(6));
+        lg.add(legendRow(new Color(88,92,98), "Road"));
+        lg.add(legendRow(new Color(74,120,210), "City"));
+        lg.add(legendRow(new Color(209,80,70), "Industry"));
+        lg.add(legendRow(new Color(75,165,95), "Forest"));
+        lg.add(legendRow(new Color(244,205,73), "Vehicle"));
+        lg.add(legendRow(new Color(40,130,220), "Bus stop"));
+        lg.add(legendRow(new Color(220,150,30), "Freight stop"));
+        lg.add(legendRow(new Color(190,110,220), "Garage"));
+
+        sb.add(fc); sb.add(Box.createVerticalStrut(10)); sb.add(lg);
+
+        JScrollPane sp = new JScrollPane(sb);
+        sp.setPreferredSize(new Dimension(260, 0));
+        sp.setBorder(BorderFactory.createEmptyBorder());
+        sp.getViewport().setBackground(BG);
+        sp.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        return sp;
     }
+
+    private JPanel buildStatusBar() {
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBackground(PANEL);
+        bar.setBorder(new EmptyBorder(6, 16, 6, 16));
+        statusLabel = new JLabel("Click map to build roads.");
+        statusLabel.setForeground(MUTED);
+        statusLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        bar.add(statusLabel, BorderLayout.WEST);
+        return bar;
+    }
+
+    // ── Map Click ─────────────────────────────────────────────────────────────
+
+    private void onMapClick(int x, int y) {
+        switch (currentMode) {
+            case PLACE_BUS_STOP -> {
+                boolean ok = stopManager != null && stopManager.addStop(x, y, CargoType.PASSNGR);
+                status(ok ? "Bus stop placed at (" + x + "," + y + ")." : "Cannot place bus stop there. Needs a non-crossroad road tile.");
+            }
+            case PLACE_FREIGHT_STOP -> {
+                boolean ok = stopManager != null && stopManager.addStop(x, y, CargoType.FREIGHT);
+                status(ok ? "Freight stop placed at (" + x + "," + y + ")." : "Cannot place freight stop there. Needs road adjacent to industry.");
+            }
+            case ADD_ROUTE_POINT -> {
+                Stop s = findStop(x, y);
+                if (s == null) { status("No stop at (" + x + "," + y + "). Place a stop first."); return; }
+                pendingRoute.add(s);
+                status("Route point " + pendingRoute.size() + " at (" + x + "," + y + ").");
+            }
+            case INSPECT -> {
+                TileType t = map.getTile(x, y).getType();
+                status("Tile (" + x + "," + y + "): " + t);
+            }
+            default -> {}
+        }
+        refresh();
+    }
+
+    private Stop findStop(int x, int y) {
+        if (stopManager == null) return null;
+        StopManager.Coord c = new StopManager.Coord(x, y);
+        Stop s = stopManager.getBusStops().get(c);
+        return s != null ? s : stopManager.getFreightStops().get(c);
+    }
+
+    // ── Actions ───────────────────────────────────────────────────────────────
+
+    private void doBuy() {
+        VehicleModels m = (VehicleModels) buyCombo.getSelectedItem();
+        if (m == null || fleetManager == null) return;
+        boolean ok = fleetManager.buyVehicle(m);
+        status(ok ? "Bought " + m.getSpecs().model() + " for $" + m.getSpecs().price()
+                  : "Cannot buy — not enough funds.");
+        refresh();
+    }
+
+    private void doSell() {
+        Vehicle v = getSelectedVehicle();
+        if (v == null || fleetManager == null) { status("Select a vehicle first."); return; }
+        int price = fleetManager.sellVehicle(v.getId());
+        status(price > 0 ? "Sold vehicle #" + v.getId() + " for $" + price : "Cannot sell this vehicle.");
+        refresh();
+    }
+
+    private void doSetIdle() {
+        Vehicle v = getSelectedVehicle();
+        if (v == null || fleetManager == null) { status("Select a vehicle first."); return; }
+        boolean ok = fleetManager.setVehicleIdle(v.getId(), false);
+        status(ok ? "Vehicle #" + v.getId() + " set to idle (will finish current route first)." : "Cannot set idle.");
+        refresh();
+    }
+
+    private void doAssignRoute() {
+        if (fleetManager == null) { status("Fleet manager unavailable."); return; }
+        Vehicle v = getSelectedVehicle();
+        if (v == null) { status("Select a vehicle first."); return; }
+        if (pendingRoute.size() < 2) { status("Add at least 2 route stops first (use Route tool)."); return; }
+
+        Stop first = pendingRoute.get(0);
+        boolean ok;
+        if (first instanceof BusStop) {
+            List<BusStop> bs = new ArrayList<>();
+            for (Stop s : pendingRoute) {
+                if (!(s instanceof BusStop)) { status("Cannot mix bus and freight stops."); return; }
+                bs.add((BusStop) s);
+            }
+            ok = fleetManager.assignPassngrRoute(v.getId(), bs, true);
+        } else if (first instanceof FreightStop) {
+            List<FreightStop> fs = new ArrayList<>();
+            for (Stop s : pendingRoute) {
+                if (!(s instanceof FreightStop)) { status("Cannot mix bus and freight stops."); return; }
+                fs.add((FreightStop) s);
+            }
+            ok = fleetManager.assignFreightRoute(v.getId(), fs, true);
+        } else { status("Unknown stop type."); return; }
+
+        if (ok) { status("Route assigned to vehicle #" + v.getId() + "!"); pendingRoute.clear(); }
+        else    { status("Could not assign route. Are stops connected by roads?"); }
+        refresh();
+    }
+
+    private Vehicle getSelectedVehicle() {
+        if (fleetManager == null) return null;
+        int i = vehicleCombo.getSelectedIndex();
+        List<Vehicle> vs = fleetManager.getAllVehicles();
+        return (i >= 0 && i < vs.size()) ? vs.get(i) : null;
+    }
+
+    private void setMode(MapPanel.ClickMode mode) {
+        currentMode = mode;
+        mapPanel.setClickMode(mode);
+        for (JButton b : new JButton[]{roadBtn, busStopBtn, freightBtn, routeBtn, inspectBtn}) {
+            b.setBackground(new Color(67, 76, 89)); b.setForeground(TEXT);
+        }
+        JButton active = switch (mode) {
+            case BUILD_ROAD -> roadBtn; case PLACE_BUS_STOP -> busStopBtn;
+            case PLACE_FREIGHT_STOP -> freightBtn; case ADD_ROUTE_POINT -> routeBtn; case INSPECT -> inspectBtn;
+        };
+        active.setBackground(GREEN); active.setForeground(new Color(20, 20, 20));
+        status(switch (mode) {
+            case BUILD_ROAD -> "Road mode — click empty tiles to build roads.";
+            case PLACE_BUS_STOP -> "Bus Stop mode — click a non-crossroad road tile.";
+            case PLACE_FREIGHT_STOP -> "Freight mode — click road adjacent to industry.";
+            case ADD_ROUTE_POINT -> "Route mode — click placed stops to build a route.";
+            case INSPECT -> "Inspect mode — click any tile.";
+        });
+    }
+
+    // ── Refresh ───────────────────────────────────────────────────────────────
+
+    private void refresh() {
+        if (economy != null) fundsLabel.setText("$" + String.format("%,d", economy.getBalance()));
+        int vc = fleetManager != null ? fleetManager.getAllVehicles().size() : 0;
+        int gc = fleetManager != null ? fleetManager.getAllGarages().size() : 0;
+        int bs = stopManager != null ? stopManager.getBusStops().size() : 0;
+        int fs = stopManager != null ? stopManager.getFreightStops().size() : 0;
+        fleetInfoLabel.setText("<html>Vehicles: <b>" + vc + "</b> | Garages: <b>" + gc
+                + "</b><br>Bus stops: <b>" + bs + "</b> | Freight: <b>" + fs
+                + "</b> | Route pts: <b>" + pendingRoute.size() + "</b></html>");
+
+        int sel = vehicleCombo.getSelectedIndex();
+        vehicleCombo.removeAllItems();
+        if (fleetManager != null) for (Vehicle v : fleetManager.getAllVehicles())
+            vehicleCombo.addItem("#" + v.getId() + " " + v.getModel() + " (" + v.getState() + ")");
+        if (sel >= 0 && sel < vehicleCombo.getItemCount()) vehicleCombo.setSelectedIndex(sel);
+    }
+
+    private void status(String msg) { statusLabel.setText(msg); }
+
+    // ── UI Helpers ────────────────────────────────────────────────────────────
+
+    private JPanel card() {
+        JPanel c = new JPanel(); c.setBackground(CARD);
+        c.setBorder(new EmptyBorder(12, 14, 12, 14));
+        c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
+        c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return c;
+    }
+    private JLabel title(String t) {
+        JLabel l = new JLabel(t); l.setForeground(ACCENT);
+        l.setFont(new Font("SansSerif", Font.BOLD, 14));
+        l.setAlignmentX(Component.LEFT_ALIGNMENT); return l;
+    }
+    private JLabel label(String t) {
+        JLabel l = new JLabel(t); l.setForeground(MUTED);
+        l.setFont(new Font("SansSerif", Font.BOLD, 10));
+        l.setAlignmentX(Component.LEFT_ALIGNMENT); return l;
+    }
+    private JLabel smallText(String t) {
+        JLabel l = new JLabel(t); l.setForeground(MUTED);
+        l.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        l.setAlignmentX(Component.LEFT_ALIGNMENT); return l;
+    }
+    private JPanel legendRow(Color c, String t) {
+        JPanel r = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        r.setOpaque(false); r.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel sw = new JLabel(); sw.setOpaque(true); sw.setBackground(c);
+        sw.setPreferredSize(new Dimension(12, 12));
+        JLabel lb = new JLabel(t); lb.setForeground(TEXT);
+        lb.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        r.add(sw); r.add(lb); return r;
+    }
+    private JButton btn(String t) {
+        JButton b = new JButton(t); b.setFocusPainted(false); b.setOpaque(true);
+        b.setContentAreaFilled(true); b.setBorderPainted(false);
+        b.setBackground(new Color(67, 76, 89)); b.setForeground(TEXT);
+        b.setFont(new Font("SansSerif", Font.BOLD, 11));
+        b.setBorder(new EmptyBorder(7, 14, 7, 14));
+        b.setMaximumSize(new Dimension(230, 28));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        b.setCursor(new Cursor(Cursor.HAND_CURSOR)); return b;
+    }
+    private JButton accentBtn(String t) {
+        JButton b = btn(t); b.setBackground(ACCENT);
+        b.setForeground(new Color(35, 28, 18)); return b;
+    }
+    private JButton smallBtn(String t) {
+        JButton b = new JButton(t); b.setFocusPainted(false); b.setOpaque(true);
+        b.setContentAreaFilled(true); b.setBorderPainted(false);
+        b.setBackground(new Color(67, 76, 89)); b.setForeground(TEXT);
+        b.setFont(new Font("SansSerif", Font.BOLD, 12));
+        b.setBorder(new EmptyBorder(5, 10, 5, 10));
+        b.setCursor(new Cursor(Cursor.HAND_CURSOR)); return b;
+    }
+    private JButton toolBtn(String t) {
+        JButton b = new JButton(t); b.setFocusPainted(false); b.setOpaque(true);
+        b.setContentAreaFilled(true); b.setBorderPainted(false);
+        b.setBackground(new Color(67, 76, 89)); b.setForeground(TEXT);
+        b.setFont(new Font("SansSerif", Font.BOLD, 11));
+        b.setBorder(new EmptyBorder(10, 6, 10, 6));
+        b.setMaximumSize(new Dimension(80, 36));
+        b.setAlignmentX(Component.CENTER_ALIGNMENT);
+        b.setCursor(new Cursor(Cursor.HAND_CURSOR)); return b;
+    }
+
+    public void showWindow() { setVisible(true); }
 }
