@@ -57,12 +57,65 @@ public class FleetManager implements Fleet{
         return true;
     }
 
+    public Vehicle createVehicleForLoad(VehicleSpecs specs, int forcedId) {
+        if (specs == null) {
+            return null;
+        }
+
+        return switch (specs.type()) {
+            case CAR -> new Car(specs, map, trafficController, pathfinder, this, forcedId);
+            case BUS -> new Bus(specs, map, trafficController, pathfinder, this, forcedId);
+            case TRUCK -> new Truck(specs, map, trafficController, pathfinder, this, forcedId);
+        };
+    }
+
     public List<Vehicle> getAllVehicles() {
         return List.copyOf(allVehicles.values());
     }
 
     public Vehicle getVehicle(int vehicleId) {
         return allVehicles.get(vehicleId);
+    }
+
+    public void clearAllVehicles() {
+        for (Vehicle vehicle : allVehicles.values()) {
+            engine.unregisterTickable((Tickable) vehicle);
+        }
+        allVehicles.clear();
+    }
+
+    public void registerVehicleDirect(Vehicle vehicle) {
+        if (vehicle == null) {
+            return;
+        }
+        allVehicles.put(vehicle.getId(), vehicle);
+        engine.registerTickable((Tickable) vehicle);
+    }
+
+    public void clearGarages() {
+        garageEntrances.clear();
+    }
+
+    public void clearMaintenance() {
+        vehiclesMaintained.clear();
+    }
+
+    public void markVehicleMaintained(int vehicleId, Garage garage) {
+        if (garage != null) {
+            vehiclesMaintained.put(vehicleId, garage);
+        }
+    }
+
+    public void clearTraffic() {
+        trafficController.clearAll();
+    }
+
+    public void placeVehicleOnLane(Vehicle vehicle, Lane lane) {
+        if (vehicle == null || lane == null) {
+            return;
+        }
+        trafficController.addVehicle(vehicle, lane);
+        vehicle.setCurrentLane(lane);
     }
 
     // The UI should register the garage here when a user adds one and a garage instance is created

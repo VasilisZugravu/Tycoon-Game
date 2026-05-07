@@ -43,6 +43,10 @@ public class TrafficController implements TrafficService{
         return Map.copyOf(laneMap);
     }
 
+    public void clearAll() {
+        laneMap.clear();
+    }
+
     protected boolean enterIntersection(Vehicle vehicle, Lane intersection) {
         int x = intersection.x();
         int y = intersection.y();

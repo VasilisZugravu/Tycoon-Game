@@ -12,6 +12,10 @@ public class EconManager implements Econ{
         return money;
     }
 
+    public void setBalance(int balance) {
+        this.money = Math.max(0, balance);
+    }
+
     @Override
     public void addBalance(int amount) {
         money += amount;

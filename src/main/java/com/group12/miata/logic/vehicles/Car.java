@@ -12,6 +12,10 @@ public class Car extends BaseVehicle {
         super(specs, map, trafficController, pathFinder, fleetManager);
     }
 
+    public Car(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder, FleetManager fleetManager, int forcedId) {
+        super(specs, map, trafficController, pathFinder, fleetManager, forcedId);
+    }
+
     @Override
     protected void onStop(Stop stop) {
         if (stop.getType() == CargoType.PASSNGR && stop instanceof BusStop busStop && stop.isActive()) {
@@ -25,6 +29,20 @@ public class Car extends BaseVehicle {
     @Override
     protected void resetCargo() {
         this.passengers = 0;
+    }
+
+    @Override
+    protected VehicleSnapshot.CargoSnapshot exportCargo() {
+        return new VehicleSnapshot.CargoSnapshot(passengers, null, null);
+    }
+
+    @Override
+    protected void restoreCargo(VehicleSnapshot.CargoSnapshot cargo) {
+        if (cargo == null || cargo.passengers() == null) {
+            this.passengers = 0;
+        } else {
+            this.passengers = Math.max(0, cargo.passengers());
+        }
     }
 
 }

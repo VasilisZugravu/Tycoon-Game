@@ -12,6 +12,10 @@ public class Truck extends BaseVehicle {
         super(specs, map, trafficController, pathFinder, fleetManager);
     }
 
+    public Truck(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder, FleetManager fleetManager, int forcedId) {
+        super(specs, map, trafficController, pathFinder, fleetManager, forcedId);
+    }
+
     @Override
     protected void onStop(Stop stop){
         if (stop.getType() == CargoType.FREIGHT && stop instanceof FreightStop freightStop && stop.isActive()) {
@@ -27,6 +31,23 @@ public class Truck extends BaseVehicle {
    protected void resetCargo() {
        this.freightCarrying = null;
        this.fillLevel = 0;
+   }
+
+   @Override
+   protected VehicleSnapshot.CargoSnapshot exportCargo() {
+       return new VehicleSnapshot.CargoSnapshot(null, freightCarrying, fillLevel);
+   }
+
+   @Override
+   protected void restoreCargo(VehicleSnapshot.CargoSnapshot cargo) {
+       if (cargo == null) {
+           this.freightCarrying = null;
+           this.fillLevel = 0;
+           return;
+       }
+
+       this.freightCarrying = cargo.freightType();
+       this.fillLevel = cargo.fillLevel() == null ? 0 : Math.max(0, cargo.fillLevel());
    }
 
     private void loadFreight(FreightStop stop) {

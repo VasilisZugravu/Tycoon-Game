@@ -95,4 +95,23 @@ public class StopManager {
         return busStops.size() + freightStops.size();
     }
 
+    public void clearStops() {
+        busStops.clear();
+        freightStops.clear();
+    }
+
+    public void addBusStopDirect(BusStop stop) {
+        if (stop == null) {
+            return;
+        }
+        busStops.put(new Coord(stop.getX(), stop.getY()), stop);
+    }
+
+    public void addFreightStopDirect(FreightStop stop) {
+        if (stop == null) {
+            return;
+        }
+        freightStops.put(new Coord(stop.getX(), stop.getY()), stop);
+    }
+
 }
