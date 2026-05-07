@@ -30,13 +30,22 @@ public class Truck extends BaseVehicle {
    }
 
     private void loadFreight(FreightStop stop) {
+        // If not carrying anything, get the first available material from this stop
+        if (freightCarrying == null) {
+            FreightType availableMaterial = stop.offerMaterialType();
+            if (availableMaterial != null) {
+                freightCarrying = availableMaterial;
+            }
+        }
+
         int loaded = stop.loadFreight(freightCarrying, this.getCapacity() - fillLevel);
 
         if (loaded == 0 || (loaded == -1 && fillLevel>0)) { // City or empty industry
             return;
         }
         else if (loaded == -1 && fillLevel==0) {
-            FreightType availableMaterial = stop.getFirstAvailable();
+            // The material we were carrying was not offered here, change to the first available
+            FreightType availableMaterial = stop.offerMaterialType();
             if (availableMaterial != null) {
                 freightCarrying = availableMaterial;
                 loaded = stop.loadFreight(freightCarrying, this.getCapacity());

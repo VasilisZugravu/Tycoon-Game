@@ -84,6 +84,7 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
     @Override
     public void onTick(TickContext context) {
         long currentTick = context.currentTick();
+        System.out.println(this.health);
 
         if (this.lastRun == currentTick) {
             return;

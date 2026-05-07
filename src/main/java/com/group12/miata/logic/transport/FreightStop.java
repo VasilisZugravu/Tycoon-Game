@@ -80,11 +80,27 @@ public class FreightStop extends StopClass {
         return 0;
     }
 
-    public FreightType getFirstAvailable () {
+    public FreightType offerMaterialType() {
         if (attachedIndustry == null) {
             return null;
         }
+
         Set<FreightType> providedOutputs =  attachedIndustry.getOutputs();
-        return providedOutputs.iterator().next();
+        FreightType best = null;
+        int bestStored = 0;
+
+        for (FreightType type : providedOutputs) {
+            int stored = attachedIndustry.getStoredAmount(type);
+
+            if (stored > bestStored){
+                bestStored=stored;
+                best = type;
+            }
+        }
+
+        if  (bestStored > 0) {
+            return best;
+        }
+        return null;
     }
 }
