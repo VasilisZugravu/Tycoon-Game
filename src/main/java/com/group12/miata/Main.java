@@ -15,7 +15,7 @@ public class Main {
 
         GameMap map = new GameMap();
         GameEngine engine = new GameEngine(map);
-        EconManager economy = new EconManager(40000);
+        EconManager economy = new EconManager(10_000);
         engine.setEconomy(economy);
         TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(trafficLightManager);
@@ -23,38 +23,30 @@ public class Main {
         Thread engineThread = new Thread(engine);
         engineThread.start();
 
-        MainWindow window = new MainWindow(engine, map, economy);
+        MainWindow window = new MainWindow(engine, map, economy, trafficLightManager);
         window.showWindow();
 
         Scanner scanner = new Scanner(System.in);
         while (true) {
             String input = scanner.nextLine().trim().toLowerCase();
             switch (input) {
-                case "pause":
-                    engine.setSpeed(GameSpeed.PAUSE);
-                    break;
-                case "normal":
-                    engine.setSpeed(GameSpeed.NORMAL);
-                    break;
-                case "fast":
-                    engine.setSpeed(GameSpeed.FAST);
-                    break;
-                case "veryfast":
-                    engine.setSpeed(GameSpeed.VERY_FAST);
-                    break;
+                case "pause": engine.setSpeed(GameSpeed.PAUSE); break;
+                case "normal": engine.setSpeed(GameSpeed.NORMAL); break;
+                case "fast": engine.setSpeed(GameSpeed.FAST); break;
+                case "veryfast": engine.setSpeed(GameSpeed.VERY_FAST); break;
                 case "quit":
                     engine.stopEngine();
                     System.out.println("Game stopped. Goodbye!");
                     scanner.close();
                     return;
                 case "payforest yes":
-                    System.out.println("Forest payment decision: " + engine.respondToForestRoadPayment(true));
+                    System.out.println("Forest payment: " + engine.respondToForestRoadPayment(true));
                     break;
                 case "payforest no":
-                    System.out.println("Forest payment decision: " + engine.respondToForestRoadPayment(false));
+                    System.out.println("Forest payment: " + engine.respondToForestRoadPayment(false));
                     break;
                 default:
-                    System.out.println("Unknown command. Try: normal | fast | veryfast | pause | payforest yes | payforest no | quit");
+                    System.out.println("Unknown command.");
             }
         }
     }

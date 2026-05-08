@@ -11,26 +11,29 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.Collection;
 import java.util.function.BiConsumer;
 
 import com.group12.miata.engine.Direction;
 import com.group12.miata.engine.GameEngine;
+import com.group12.miata.engine.TrafficLight;
+import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.garage.Garage;
 import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.logic.vehicles.Lane;
 import com.group12.miata.logic.vehicles.Vehicle;
-import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
 
 public class MapPanel extends JPanel {
 
-    public enum ClickMode { BUILD_ROAD, PLACE_BUS_STOP, PLACE_FREIGHT_STOP, ADD_ROUTE_POINT, INSPECT }
+    public enum ClickMode { BUILD_ROAD, PLACE_BUS_STOP, PLACE_FREIGHT_STOP, ADD_ROUTE_POINT, INSPECT, PLACE_TRAFFIC_LIGHT, PLACE_GARAGE }
 
     private final GameMap map;
     private final GameEngine engine;
     private final FleetManager fleetManager;
+    private TrafficLightManager trafficLightManager;
     private final int tileSize = 16;
 
     private ClickMode clickMode = ClickMode.BUILD_ROAD;
@@ -46,9 +49,11 @@ public class MapPanel extends JPanel {
     private static final Color FOREST    = new Color(75, 165, 95);
     private static final Color GRID      = new Color(55, 48, 39, 60);
     private static final Color VEHICLE   = new Color(244, 205, 73);
-    private static final Color GARAGE    = new Color(190, 110, 220);
+    private static final Color GARAGE_C  = new Color(190, 110, 220);
     private static final Color BUS_STOP  = new Color(40, 130, 220);
     private static final Color FRT_STOP  = new Color(220, 150, 30);
+    private static final Color TL_RED    = new Color(220, 50, 50);
+    private static final Color TL_GREEN  = new Color(50, 200, 80);
 
     public MapPanel(GameMap map, GameEngine engine, FleetManager fleetManager) {
         this.map = map;
@@ -61,24 +66,19 @@ public class MapPanel extends JPanel {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                int x = e.getX() / tileSize;
-                int y = e.getY() / tileSize;
+                int x = e.getX() / tileSize, y = e.getY() / tileSize;
                 if (x < 0 || x >= map.getWidth() || y < 0 || y >= map.getHeight()) return;
                 selX = x; selY = y;
-                if (clickMode == ClickMode.BUILD_ROAD) {
-                    BuildResult result = engine.tryBuildRoad(x, y);
-                    System.out.println("Road at (" + x + "," + y + "): " + result);
-                } else if (externalClickHandler != null) {
-                    externalClickHandler.accept(x, y);
-                }
+                if (externalClickHandler != null) externalClickHandler.accept(x, y);
                 repaint();
             }
         });
     }
 
-    public void setClickMode(ClickMode mode)                          { this.clickMode = mode; }
-    public ClickMode getClickMode()                                    { return clickMode; }
-    public void setExternalClickHandler(BiConsumer<Integer, Integer> h) { this.externalClickHandler = h; }
+    public void setClickMode(ClickMode m)                              { this.clickMode = m; }
+    public ClickMode getClickMode()                                     { return clickMode; }
+    public void setExternalClickHandler(BiConsumer<Integer, Integer> h)  { this.externalClickHandler = h; }
+    public void setTrafficLightManager(TrafficLightManager tlm)         { this.trafficLightManager = tlm; }
     public int getSelectedX() { return selX; }
     public int getSelectedY() { return selY; }
 
@@ -89,6 +89,7 @@ public class MapPanel extends JPanel {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         drawTiles(g2);
         drawStops(g2);
+        drawTrafficLights(g2);
         drawGarages(g2);
         drawVehicles(g2);
         if (selX >= 0 && selY >= 0) {
@@ -122,8 +123,7 @@ public class MapPanel extends JPanel {
                     g.setColor(new Color(35,100,55));
                     g.fillOval(px+3, py+2, tileSize-6, tileSize-5);
                 }
-                g.setColor(GRID);
-                g.drawRect(px, py, tileSize, tileSize);
+                g.setColor(GRID); g.drawRect(px, py, tileSize, tileSize);
             }
     }
 
@@ -133,15 +133,40 @@ public class MapPanel extends JPanel {
         g.setFont(new Font("SansSerif", Font.BOLD, 9));
         for (var e : sm.getBusStops().entrySet()) {
             int px = e.getKey().x()*tileSize, py = e.getKey().y()*tileSize;
-            g.setColor(BUS_STOP);
-            g.fillRoundRect(px+1, py+1, tileSize-2, tileSize-2, 4, 4);
+            g.setColor(BUS_STOP); g.fillRoundRect(px+1,py+1,tileSize-2,tileSize-2,4,4);
             g.setColor(Color.WHITE); g.drawString("B", px+4, py+12);
         }
         for (var e : sm.getFreightStops().entrySet()) {
             int px = e.getKey().x()*tileSize, py = e.getKey().y()*tileSize;
-            g.setColor(FRT_STOP);
-            g.fillRoundRect(px+1, py+1, tileSize-2, tileSize-2, 4, 4);
+            g.setColor(FRT_STOP); g.fillRoundRect(px+1,py+1,tileSize-2,tileSize-2,4,4);
             g.setColor(Color.WHITE); g.drawString("F", px+4, py+12);
+        }
+    }
+
+    private void drawTrafficLights(Graphics2D g) {
+        if (trafficLightManager == null) return;
+        Collection<TrafficLight> lights = trafficLightManager.getAllTrafficLights();
+        if (lights == null) return;
+        for (TrafficLight tl : lights) {
+            int px = tl.getX() * tileSize, py = tl.getY() * tileSize;
+            // Draw 4 small lights at each corner of the tile for a junction
+            boolean nsGreen = tl.canProceed(Direction.NORTH, Direction.SOUTH);
+            boolean ewGreen = tl.canProceed(Direction.EAST, Direction.WEST);
+
+            // North-South indicators (top and bottom)
+            g.setColor(nsGreen ? TL_GREEN : TL_RED);
+            g.fillOval(px + tileSize/2 - 2, py, 4, 4);           // top
+            g.fillOval(px + tileSize/2 - 2, py + tileSize - 4, 4, 4); // bottom
+
+            // East-West indicators (left and right)
+            g.setColor(ewGreen ? TL_GREEN : TL_RED);
+            g.fillOval(px, py + tileSize/2 - 2, 4, 4);           // left
+            g.fillOval(px + tileSize - 4, py + tileSize/2 - 2, 4, 4); // right
+
+            // Border
+            g.setColor(new Color(0,0,0,120));
+            g.setStroke(new BasicStroke(1f));
+            g.drawRect(px+1, py+1, tileSize-2, tileSize-2);
         }
     }
 
@@ -173,7 +198,7 @@ public class MapPanel extends JPanel {
             int px = ga.getX()*tileSize, py = ga.getY()*tileSize;
             g.setColor(new Color(0,0,0,100));
             g.fillRoundRect(px+2,py+3,tileSize-3,tileSize-3,4,4);
-            g.setColor(GARAGE);
+            g.setColor(GARAGE_C);
             g.fillRoundRect(px+2,py+2,tileSize-4,tileSize-4,4,4);
             g.setColor(Color.WHITE); g.drawLine(px+4,py+5,px+tileSize-4,py+5);
             g.setColor(Color.BLACK); g.setStroke(new BasicStroke(1.4f));
