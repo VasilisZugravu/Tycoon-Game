@@ -148,25 +148,36 @@ public class MapPanel extends JPanel {
         Collection<TrafficLight> lights = trafficLightManager.getAllTrafficLights();
         if (lights == null) return;
         for (TrafficLight tl : lights) {
-            int px = tl.getX() * tileSize, py = tl.getY() * tileSize;
-            // Draw 4 small lights at each corner of the tile for a junction
-            boolean nsGreen = tl.canProceed(Direction.NORTH, Direction.SOUTH);
-            boolean ewGreen = tl.canProceed(Direction.EAST, Direction.WEST);
+            int tx = tl.getX(), ty = tl.getY();
+            int px = tx * tileSize, py = ty * tileSize;
+            boolean nsGreen = tl.getCurrentPhase().name().contains("NS");
 
-            // North-South indicators (top and bottom)
-            g.setColor(nsGreen ? TL_GREEN : TL_RED);
-            g.fillOval(px + tileSize/2 - 2, py, 4, 4);           // top
-            g.fillOval(px + tileSize/2 - 2, py + tileSize - 4, 4, 4); // bottom
+            // Only draw indicator for directions that have adjacent roads
+            boolean hasNorth = ty > 0 && map.isRoad(tx, ty - 1);
+            boolean hasSouth = ty < map.getHeight()-1 && map.isRoad(tx, ty + 1);
+            boolean hasWest  = tx > 0 && map.isRoad(tx - 1, ty);
+            boolean hasEast  = tx < map.getWidth()-1 && map.isRoad(tx + 1, ty);
 
-            // East-West indicators (left and right)
-            g.setColor(ewGreen ? TL_GREEN : TL_RED);
-            g.fillOval(px, py + tileSize/2 - 2, 4, 4);           // left
-            g.fillOval(px + tileSize - 4, py + tileSize/2 - 2, 4, 4); // right
-
-            // Border
-            g.setColor(new Color(0,0,0,120));
-            g.setStroke(new BasicStroke(1f));
-            g.drawRect(px+1, py+1, tileSize-2, tileSize-2);
+            // North indicator (top)
+            if (hasNorth) {
+                g.setColor(nsGreen ? TL_GREEN : TL_RED);
+                g.fillOval(px + tileSize/2 - 2, py, 5, 5);
+            }
+            // South indicator (bottom)
+            if (hasSouth) {
+                g.setColor(nsGreen ? TL_GREEN : TL_RED);
+                g.fillOval(px + tileSize/2 - 2, py + tileSize - 5, 5, 5);
+            }
+            // West indicator (left)
+            if (hasWest) {
+                g.setColor(!nsGreen ? TL_GREEN : TL_RED);
+                g.fillOval(px, py + tileSize/2 - 2, 5, 5);
+            }
+            // East indicator (right)
+            if (hasEast) {
+                g.setColor(!nsGreen ? TL_GREEN : TL_RED);
+                g.fillOval(px + tileSize - 5, py + tileSize/2 - 2, 5, 5);
+            }
         }
     }
 

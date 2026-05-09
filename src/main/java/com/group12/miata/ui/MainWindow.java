@@ -301,10 +301,17 @@ public class MainWindow extends JFrame {
                 status("Route point " + pendingRoute.size() + " at (" + x + "," + y + ").");
             }
             case PLACE_TRAFFIC_LIGHT -> {
-                int phase = 10; // default phase duration
+                String input = JOptionPane.showInputDialog(this,
+                        "Set traffic light phase duration (ticks):\n(Lower = faster switching, e.g. 5-20)",
+                        "Traffic Light Timer", JOptionPane.PLAIN_MESSAGE);
+                if (input == null) { status("Traffic light cancelled."); return; }
+                int phase;
+                try { phase = Integer.parseInt(input.trim()); }
+                catch (NumberFormatException ex) { status("Invalid number."); return; }
+                if (phase < 1) { status("Phase must be at least 1."); return; }
                 TrafficLightBuildResult r = trafficLightManager.purchaseAndPlaceTrafficLight(x, y, phase);
                 status(switch (r) {
-                    case SUCCESS -> "Traffic light placed at (" + x + "," + y + ").";
+                    case SUCCESS -> "Traffic light placed at (" + x + "," + y + ") with phase " + phase + " ticks.";
                     case ERROR_NOT_ON_CROSSROAD -> "Traffic lights go on crossroads only.";
                     case ERROR_ALREADY_HAS_TRAFFIC_LIGHT -> "Already has a traffic light.";
                     case ERROR_NOT_ENOUGH_MONEY -> "Not enough funds ($" + TRAFFIC_LIGHT_COST + ").";
