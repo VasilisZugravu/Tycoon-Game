@@ -19,6 +19,21 @@ public class TrafficLight {
         this.currentPhase = TrafficLightPhase.NS_GREEN;
     }
 
+    public TrafficLight(int x, int y, int phaseDurationTicks, int ticksUntilSwitch, TrafficLightPhase currentPhase) {
+        if (phaseDurationTicks <= 0) {
+            throw new IllegalArgumentException("Phase duration must be positive.");
+        }
+        if (ticksUntilSwitch <= 0) {
+            throw new IllegalArgumentException("Ticks until switch must be positive.");
+        }
+
+        this.x = x;
+        this.y = y;
+        this.phaseDurationTicks = phaseDurationTicks;
+        this.ticksUntilSwitch = ticksUntilSwitch;
+        this.currentPhase = currentPhase == null ? TrafficLightPhase.NS_GREEN : currentPhase;
+    }
+
     public int getX() {
         return x;
     }

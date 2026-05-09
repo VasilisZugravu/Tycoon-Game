@@ -4,6 +4,7 @@ import com.group12.miata.engine.Tickable;
 import com.group12.miata.engine.TickContext;
 import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.transport.Stop;
+import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.engine.Direction;
 
@@ -49,6 +50,10 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
     private FleetManager fleetManager;
 
     protected BaseVehicle(VehicleSpecs specs, GameMap gameMap, TrafficController trafficController, Pathfinder pathFinder, FleetManager fleetManager) {
+        this(specs, gameMap, trafficController, pathFinder, fleetManager, idCounter++);
+    }
+
+    protected BaseVehicle(VehicleSpecs specs, GameMap gameMap, TrafficController trafficController, Pathfinder pathFinder, FleetManager fleetManager, int forcedId) {
         this.gameMap = gameMap;
         this.trafficController = trafficController;
         this.pathFinder = pathFinder;
@@ -56,7 +61,10 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
         this.state = VehicleState.IDLE;
         this.age = 0;
-        this.id = idCounter++;
+        this.id = forcedId;
+        if (forcedId >= idCounter) {
+            idCounter = forcedId + 1;
+        }
 
         this.specs = specs;
         this.type = specs.type();
@@ -69,6 +77,115 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
         this.newSequence = new LinkedList<>();
         this.savedStopSequence = new LinkedList<>();
         this.savedNewSequence = new LinkedList<>();
+    }
+
+    public VehicleSnapshot toSnapshot() {
+        String modelKey = null;
+        for (VehicleModels m : VehicleModels.values()) {
+            if (m.getSpecs().equals(specs)) {
+                modelKey = m.name();
+                break;
+            }
+        }
+
+        return new VehicleSnapshot(
+                id,
+                modelKey,
+                type,
+                state,
+                age,
+                health,
+                currentLane == null ? null : new VehicleSnapshot.LaneSnapshot(currentLane.x(), currentLane.y(), currentLane.direction()),
+                toLaneSnapshots(route),
+                toStopSnapshots(stopSequence),
+                toStopSnapshots(newSequence),
+                toStopSnapshots(savedStopSequence),
+                toStopSnapshots(savedNewSequence),
+                idleRequested,
+                garageArrival,
+                repairCompletion,
+                ticksRemaining,
+                exportCargo()
+        );
+    }
+
+    public void restoreSnapshot(VehicleSnapshot snapshot, StopManager stopManager) {
+        if (snapshot == null) {
+            return;
+        }
+
+        this.age = Math.max(0, snapshot.age());
+        this.health = Math.min(maxHealth, Math.max(0, snapshot.health()));
+        this.state = snapshot.state() == null ? VehicleState.IDLE : snapshot.state();
+
+        VehicleSnapshot.LaneSnapshot lane = snapshot.currentLane();
+        this.currentLane = lane == null ? null : new Lane(lane.x(), lane.y(), lane.direction());
+
+        this.route = toLaneQueue(snapshot.route());
+        this.stopSequence = resolveStops(snapshot.stopSequence(), stopManager);
+        this.newSequence = resolveStops(snapshot.newSequence(), stopManager);
+        this.savedStopSequence = resolveStops(snapshot.savedStopSequence(), stopManager);
+        this.savedNewSequence = resolveStops(snapshot.savedNewSequence(), stopManager);
+
+        this.idleRequested = snapshot.idleRequested();
+        this.garageArrival = snapshot.garageArrival();
+        this.repairCompletion = snapshot.repairCompletion();
+        this.ticksRemaining = Math.max(0, snapshot.ticksRemaining());
+        this.lastRun = -1;
+        this.nextTick = 0;
+
+        restoreCargo(snapshot.cargo());
+    }
+
+    private static List<VehicleSnapshot.LaneSnapshot> toLaneSnapshots(Queue<Lane> lanes) {
+        List<VehicleSnapshot.LaneSnapshot> snapshots = new ArrayList<>();
+        if (lanes == null) {
+            return snapshots;
+        }
+
+        for (Lane lane : lanes) {
+            snapshots.add(new VehicleSnapshot.LaneSnapshot(lane.x(), lane.y(), lane.direction()));
+        }
+        return snapshots;
+    }
+
+    private static List<VehicleSnapshot.StopSnapshot> toStopSnapshots(Queue<Stop> stops) {
+        List<VehicleSnapshot.StopSnapshot> snapshots = new ArrayList<>();
+        if (stops == null) {
+            return snapshots;
+        }
+
+        for (Stop stop : stops) {
+            snapshots.add(new VehicleSnapshot.StopSnapshot(stop.getX(), stop.getY(), stop.getType()));
+        }
+        return snapshots;
+    }
+
+    private static Queue<Lane> toLaneQueue(List<VehicleSnapshot.LaneSnapshot> snapshots) {
+        Queue<Lane> lanes = new LinkedList<>();
+        if (snapshots == null) {
+            return lanes;
+        }
+
+        for (VehicleSnapshot.LaneSnapshot lane : snapshots) {
+            lanes.add(new Lane(lane.x(), lane.y(), lane.direction()));
+        }
+        return lanes;
+    }
+
+    private static Queue<Stop> resolveStops(List<VehicleSnapshot.StopSnapshot> snapshots, StopManager stopManager) {
+        Queue<Stop> stops = new LinkedList<>();
+        if (snapshots == null || stopManager == null) {
+            return stops;
+        }
+
+        for (VehicleSnapshot.StopSnapshot stop : snapshots) {
+            Stop resolved = stopManager.getStopAt(stop.x(), stop.y());
+            if (resolved != null && resolved.getType() == stop.type()) {
+                stops.add(resolved);
+            }
+        }
+        return stops;
     }
 
     @Override
@@ -378,6 +495,8 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
     protected abstract void onStop(Stop stop);
     protected abstract void resetCargo();
+    protected abstract VehicleSnapshot.CargoSnapshot exportCargo();
+    protected abstract void restoreCargo(VehicleSnapshot.CargoSnapshot cargo);
 
     // Informational functions
     @Override

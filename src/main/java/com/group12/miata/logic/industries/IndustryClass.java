@@ -170,4 +170,28 @@ public class IndustryClass implements Industry, Tickable {
         }
         return outgoingStorage.get(type);
     }
+
+    public Map<FreightType, Integer> exportIncomingStorage() {
+        return new HashMap<>(incomingStorage);
+    }
+
+    public Map<FreightType, Integer> exportOutgoingStorage() {
+        return new HashMap<>(outgoingStorage);
+    }
+
+    public void restoreStorage(Map<FreightType, Integer> incoming, Map<FreightType, Integer> outgoing) {
+        if (incoming != null) {
+            for (FreightType type : incomingStorage.keySet()) {
+                Integer value = incoming.get(type);
+                incomingStorage.put(type, value == null ? 0 : Math.max(0, value));
+            }
+        }
+
+        if (outgoing != null) {
+            for (FreightType type : outgoingStorage.keySet()) {
+                Integer value = outgoing.get(type);
+                outgoingStorage.put(type, value == null ? 0 : Math.max(0, value));
+            }
+        }
+    }
 }

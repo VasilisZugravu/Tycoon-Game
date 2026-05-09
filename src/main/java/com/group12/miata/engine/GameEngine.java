@@ -72,6 +72,14 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
         return fleetManager;
     }
 
+    public Econ getEconomy() {
+        return economy;
+    }
+
+    public TrafficLightManager getTrafficLightManager() {
+        return trafficLightManager;
+    }
+
     public void setTrafficLightManager(TrafficLightManager trafficLightManager) {
         if (this.trafficLightManager != null) {
             unregisterTickable(this.trafficLightManager);
@@ -95,6 +103,10 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
 
     public void unregisterTickable(Tickable tickable) {
         tickables.remove(tickable);
+    }
+
+    public void clearTickables() {
+        tickables.clear();
     }
 
     public int getForestRoadExtraCost() {
@@ -156,6 +168,29 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
 
     public int getTickCount() { return tickCount; }
     public GameSpeed getSpeed() { return currentSpeed; }
+
+    public void setTickCount(int tickCount) {
+        this.tickCount = Math.max(0, tickCount);
+    }
+
+    public void setPendingForestPayment(Integer x, Integer y) {
+        this.pendingForestX = x;
+        this.pendingForestY = y;
+    }
+
+    public Integer getPendingForestX() {
+        return pendingForestX;
+    }
+
+    public Integer getPendingForestY() {
+        return pendingForestY;
+    }
+
+    public void rebuildEntitiesFromMap() {
+        map.clearEntities();
+        entitiesInitialized = false;
+        initializeEntitiesFromMap();
+    }
 
     public TileTypeQueryService getTileTypeQueryService() {
         return map;

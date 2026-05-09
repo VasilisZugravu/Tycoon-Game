@@ -98,6 +98,11 @@ public class GarageClass implements Garage{
     }
 
     @Override
+    public Direction getDirection() {
+        return direction;
+    }
+
+    @Override
     public Lane getEntrance (){
         return entrance;
     }
@@ -105,6 +110,14 @@ public class GarageClass implements Garage{
     @Override
     public Queue<Vehicle> getWaitingVehicles() {
         return new ArrayDeque<>(waitingVehicles);
+    }
+
+    public void restoreQueue(Vehicle current, Queue<Vehicle> waiting) {
+        this.currentVehicle = current;
+        this.waitingVehicles.clear();
+        if (waiting != null) {
+            this.waitingVehicles.addAll(waiting);
+        }
     }
 
     @Override

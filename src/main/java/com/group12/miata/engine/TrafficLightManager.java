@@ -92,6 +92,17 @@ public class TrafficLightManager implements Tickable, VehicleTrafficControl {
         return Collections.unmodifiableCollection(trafficLights.values());
     }
 
+    public void clearTrafficLights() {
+        trafficLights.clear();
+    }
+
+    public void addTrafficLight(TrafficLight light) {
+        if (light == null) {
+            return;
+        }
+        trafficLights.put(key(light.getX(), light.getY()), light);
+    }
+
     public void tickAll() {
         for (TrafficLight light : trafficLights.values()) {
             light.tick();

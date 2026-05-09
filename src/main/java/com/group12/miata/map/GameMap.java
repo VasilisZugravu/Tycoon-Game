@@ -216,6 +216,15 @@ public class GameMap implements TileTypeQueryService {
         return grid[x][y];
     }
 
+    public void clearEntities() {
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                grid[x][y].setCity(null);
+                grid[x][y].setIndustry(null);
+            }
+        }
+    }
+
     public boolean isInBounds(int x, int y) {
         return x >= 0 && x < width && y >= 0 && y < height;
     }
