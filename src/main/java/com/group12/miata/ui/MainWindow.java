@@ -12,6 +12,7 @@ import com.group12.miata.engine.GameSpeed;
 import com.group12.miata.engine.TrafficLightBuildResult;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.economy.Econ;
+import com.group12.miata.logic.economy.EconManager;
 import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.garage.GarageClass;
 import com.group12.miata.logic.industries.Industry;
@@ -27,12 +28,15 @@ import com.group12.miata.logic.vehicles.VehicleModels;
 import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
+import com.group12.miata.persistence.SaveService;
+import java.nio.file.Path;
 
 public class MainWindow extends JFrame {
 
     private final GameEngine engine;
     private final GameMap map;
     private final Econ economy;
+    private final EconManager econManager;
     private final FleetManager fleetManager;
     private final StopManager stopManager;
     private final TrafficLightManager trafficLightManager;
@@ -64,6 +68,7 @@ public class MainWindow extends JFrame {
         this.engine = engine;
         this.map = map;
         this.economy = economy;
+        this.econManager = (economy instanceof EconManager) ? (EconManager) economy : null;
         this.trafficLightManager = engine.getTrafficLightManager();
         this.fleetManager = engine.getFleetManager();
         this.stopManager = engine.getStopManager();
@@ -127,6 +132,11 @@ public class MainWindow extends JFrame {
 
         right.add(fundsLabel); right.add(tickLabel);
         right.add(p); right.add(x1); right.add(x2); right.add(x3); right.add(speedLabel);
+
+        JButton saveBtn = sBtn("Save"); JButton loadBtn = sBtn("Load");
+        saveBtn.addActionListener(e -> doSave());
+        loadBtn.addActionListener(e -> doLoad());
+        right.add(saveBtn); right.add(loadBtn);
         h.add(title, BorderLayout.WEST);
         h.add(right, BorderLayout.EAST);
         return h;
@@ -239,7 +249,46 @@ public class MainWindow extends JFrame {
 
         sb.add(fc); sb.add(Box.createVerticalStrut(8));
         sb.add(tc); sb.add(Box.createVerticalStrut(8));
-        sb.add(lg);
+        sb.add(lg); sb.add(Box.createVerticalStrut(8));
+
+        // Minimap
+        JPanel mm = card();
+        mm.add(title("Minimap"));
+        mm.add(Box.createVerticalStrut(4));
+        JPanel minimap = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                int w = map.getWidth(), h = map.getHeight();
+                int pw = getWidth(), ph = getHeight();
+                float sx = (float) pw / w, sy = (float) ph / h;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++) {
+                        TileType t = map.getTile(x, y).getType();
+                        g.setColor(switch (t) {
+                            case ROAD -> new Color(88,92,98); case CITY -> new Color(74,120,210);
+                            case INDUSTRY -> new Color(209,80,70); case FOREST -> new Color(75,165,95);
+                            default -> new Color(198,171,127);
+                        });
+                        g.fillRect((int)(x*sx), (int)(y*sy), Math.max(1,(int)sx), Math.max(1,(int)sy));
+                    }
+                // Draw vehicles
+                if (fleetManager != null) {
+                    g.setColor(new Color(244,205,73));
+                    for (Vehicle v : fleetManager.getAllVehicles()) {
+                        var pos = v.getCurrentPosition();
+                        if (pos != null) g.fillRect((int)(pos.x()*sx)-1, (int)(pos.y()*sy)-1, 3, 3);
+                    }
+                }
+            }
+        };
+        minimap.setPreferredSize(new Dimension(210, 210));
+        minimap.setMaximumSize(new Dimension(210, 210));
+        minimap.setBackground(BG);
+        minimap.setAlignmentX(Component.LEFT_ALIGNMENT);
+        new Timer(500, e -> minimap.repaint()).start();
+        mm.add(minimap);
+        sb.add(mm);
 
         JScrollPane sp = new JScrollPane(sb);
         sp.setPreferredSize(new Dimension(250, 0));
@@ -347,7 +396,11 @@ public class MainWindow extends JFrame {
                     }
                 } else if (t == TileType.CITY) {
                     City c = map.getCityAt(x, y);
-                    if (c != null) info.append("<b>City Zone</b><br>");
+                    if (c != null) {
+                        info.append("<b>City: ").append(c.getName()).append("</b><br>");
+                        info.append("Generates passenger demand<br>");
+                        info.append("Accepts freight deliveries<br>");
+                    }
                 } else if (t == TileType.ROAD) {
                     Stop s = findStop(x, y);
                     if (s != null) info.append("Stop: ").append(s instanceof BusStop ? "Bus" : "Freight").append("<br>");
@@ -465,6 +518,23 @@ public class MainWindow extends JFrame {
     }
 
     private void status(String msg) { statusLabel.setText(msg); }
+
+    private void doSave() {
+        if (econManager == null) { status("Cannot save — economy not available."); return; }
+        try {
+            SaveService.save(Path.of("savegame.json"), engine, map, econManager, trafficLightManager);
+            status("Game saved to savegame.json");
+        } catch (Exception e) { status("Save failed: " + e.getMessage()); }
+    }
+
+    private void doLoad() {
+        if (econManager == null) { status("Cannot load — economy not available."); return; }
+        try {
+            SaveService.load(Path.of("savegame.json"), engine, map, econManager, trafficLightManager);
+            status("Game loaded from savegame.json");
+            refresh();
+        } catch (Exception e) { status("Load failed: " + e.getMessage()); }
+    }
 
     // ── UI Helpers ────────────────────────────────────────────────────────────
 
