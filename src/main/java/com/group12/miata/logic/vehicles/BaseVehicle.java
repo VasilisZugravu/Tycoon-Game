@@ -494,6 +494,10 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
     }
 
     protected abstract void onStop(Stop stop);
+
+    public abstract String getCarryingType();
+    public abstract int getCarryingAmount();
+
     protected abstract void resetCargo();
     protected abstract VehicleSnapshot.CargoSnapshot exportCargo();
     protected abstract void restoreCargo(VehicleSnapshot.CargoSnapshot cargo);

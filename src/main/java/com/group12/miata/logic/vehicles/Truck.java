@@ -34,20 +34,16 @@ public class Truck extends BaseVehicle {
    }
 
    @Override
-   protected VehicleSnapshot.CargoSnapshot exportCargo() {
-       return new VehicleSnapshot.CargoSnapshot(null, freightCarrying, fillLevel);
+   public String getCarryingType() {
+        if (freightCarrying == null) {
+            return "EMPTY";
+        }
+        return freightCarrying.toString();
    }
 
    @Override
-   protected void restoreCargo(VehicleSnapshot.CargoSnapshot cargo) {
-       if (cargo == null) {
-           this.freightCarrying = null;
-           this.fillLevel = 0;
-           return;
-       }
-
-       this.freightCarrying = cargo.freightType();
-       this.fillLevel = cargo.fillLevel() == null ? 0 : Math.max(0, cargo.fillLevel());
+   public int getCarryingAmount() {
+        return fillLevel;
    }
 
     private void loadFreight(FreightStop stop) {
@@ -84,5 +80,23 @@ public class Truck extends BaseVehicle {
                 fillLevel -= unloaded;
             }
         }
+    }
+
+
+    @Override
+    protected VehicleSnapshot.CargoSnapshot exportCargo() {
+        return new VehicleSnapshot.CargoSnapshot(null, freightCarrying, fillLevel);
+    }
+
+    @Override
+    protected void restoreCargo(VehicleSnapshot.CargoSnapshot cargo) {
+        if (cargo == null) {
+            this.freightCarrying = null;
+            this.fillLevel = 0;
+            return;
+        }
+
+        this.freightCarrying = cargo.freightType();
+        this.fillLevel = cargo.fillLevel() == null ? 0 : Math.max(0, cargo.fillLevel());
     }
 }
