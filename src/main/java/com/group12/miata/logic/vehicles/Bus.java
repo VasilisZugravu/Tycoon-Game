@@ -33,6 +33,13 @@ public class Bus extends BaseVehicle {
     }
 
     @Override
+    public String getCarryingType() { return "PASSENGERS"; }
+
+    @Override
+    public int getCarryingAmount() { return passengers; }
+
+
+    @Override
     protected VehicleSnapshot.CargoSnapshot exportCargo() {
         return new VehicleSnapshot.CargoSnapshot(passengers, null, null);
     }
