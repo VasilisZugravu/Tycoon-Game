@@ -149,5 +149,15 @@ class LogicGarageTest {
         public int getInitPrice() {
             return 0;
         }
+
+        @Override
+        public String getCarryingType() {
+            return "";
+        }
+
+        @Override
+        public int getCarryingAmount() {
+            return 0;
+        }
     }
 }
