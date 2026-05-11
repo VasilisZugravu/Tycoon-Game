@@ -29,4 +29,7 @@ public interface Vehicle {
     VehicleType getType();
     long getAge();
     int getInitPrice();
+
+    String getCarryingType();
+    int getCarryingAmount();
 }
