@@ -459,7 +459,7 @@ public class MainWindow extends JFrame {
             int sel = vehicleCombo.getSelectedIndex();
             vehicleCombo.removeAllItems();
             if (fleetManager != null) for (Vehicle v : fleetManager.getAllVehicles())
-                vehicleCombo.addItem("#" + v.getId() + " " + v.getModel() + " [" + v.getType() + "] (" + v.getState() + ")");
+                vehicleCombo.addItem("#" + v.getId() + " " + v.getModel() + " (" + v.getState() + ")" + (((com.group12.miata.logic.vehicles.BaseVehicle) v).getCarryingAmount() > 0 ? " " + ((com.group12.miata.logic.vehicles.BaseVehicle) v).getCarryingType() + ":" + ((com.group12.miata.logic.vehicles.BaseVehicle) v).getCarryingAmount() : ""));
             if (sel >= 0 && sel < vehicleCombo.getItemCount()) vehicleCombo.setSelectedIndex(sel);
         }
     }

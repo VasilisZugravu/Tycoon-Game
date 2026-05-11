@@ -200,6 +200,16 @@ public class MapPanel extends JPanel {
             g.setColor(new Color(40,40,40));
             if (h) { g.fillRect(px+2,py+1,2,2); g.fillRect(px+2,py+tileSize-3,2,2); g.fillRect(px+tileSize-4,py+1,2,2); g.fillRect(px+tileSize-4,py+tileSize-3,2,2); }
             else   { g.fillRect(px+1,py+2,2,2); g.fillRect(px+tileSize-3,py+2,2,2); g.fillRect(px+1,py+tileSize-4,2,2); g.fillRect(px+tileSize-3,py+tileSize-4,2,2); }
+            // Cargo label
+            int amt = ((com.group12.miata.logic.vehicles.BaseVehicle) v).getCarryingAmount();
+            if (amt > 0) {
+                g.setFont(new Font("SansSerif", Font.BOLD, 8));
+                String lbl = ((com.group12.miata.logic.vehicles.BaseVehicle) v).getCarryingType() + ":" + amt;
+                g.setColor(new Color(0,0,0,160));
+                g.fillRoundRect(px-2, py-10, g.getFontMetrics().stringWidth(lbl)+4, 10, 3, 3);
+                g.setColor(Color.WHITE);
+                g.drawString(lbl, px, py-2);
+            }
         }
     }
 
