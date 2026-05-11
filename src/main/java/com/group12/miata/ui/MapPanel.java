@@ -183,6 +183,7 @@ public class MapPanel extends JPanel {
 
     private void drawVehicles(Graphics2D g) {
         if (fleetManager == null) return;
+        g.setFont(new Font("SansSerif", Font.BOLD, 8));
         for (Vehicle v : fleetManager.getAllVehicles()) {
             Lane pos = v.getCurrentPosition();
             if (pos == null) continue;
@@ -200,6 +201,8 @@ public class MapPanel extends JPanel {
             g.setColor(new Color(40,40,40));
             if (h) { g.fillRect(px+2,py+1,2,2); g.fillRect(px+2,py+tileSize-3,2,2); g.fillRect(px+tileSize-4,py+1,2,2); g.fillRect(px+tileSize-4,py+tileSize-3,2,2); }
             else   { g.fillRect(px+1,py+2,2,2); g.fillRect(px+tileSize-3,py+2,2,2); g.fillRect(px+1,py+tileSize-4,2,2); g.fillRect(px+tileSize-3,py+tileSize-4,2,2); }
+
+            // Cargo label
         }
     }
 

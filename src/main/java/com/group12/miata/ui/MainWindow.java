@@ -511,8 +511,11 @@ public class MainWindow extends JFrame {
             lastVehicleCount = vc;
             int sel = vehicleCombo.getSelectedIndex();
             vehicleCombo.removeAllItems();
-            if (fleetManager != null) for (Vehicle v : fleetManager.getAllVehicles())
-                vehicleCombo.addItem("#" + v.getId() + " " + v.getModel() + " [" + v.getType() + "] (" + v.getState() + ")");
+            if (fleetManager != null) for (Vehicle v : fleetManager.getAllVehicles()) {
+                int amt = 0;
+                String cargo = amt > 0 ? " carrying " + "" + ":" + amt : "";
+                vehicleCombo.addItem("#" + v.getId() + " " + v.getModel() + " [" + v.getType() + "] (" + v.getState() + ")" + cargo);
+            }
             if (sel >= 0 && sel < vehicleCombo.getItemCount()) vehicleCombo.setSelectedIndex(sel);
         }
     }
