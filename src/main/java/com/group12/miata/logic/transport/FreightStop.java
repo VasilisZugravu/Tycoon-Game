@@ -103,4 +103,12 @@ public class FreightStop extends StopClass {
         }
         return null;
     }
+
+    public Industry getAttachedIndustry() {
+        return attachedIndustry;
+    }
+
+    public City getAttachedCity() {
+        return attachedCity;
+    }
 }

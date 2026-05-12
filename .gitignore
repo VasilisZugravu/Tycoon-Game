@@ -17,3 +17,7 @@ bin/
 .project
 .classpath
 .settings/
+
+# Local saves
+savegame.json
+saves/
