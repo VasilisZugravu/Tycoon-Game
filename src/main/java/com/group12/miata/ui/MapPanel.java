@@ -20,6 +20,8 @@ import com.group12.miata.engine.TrafficLight;
 import com.group12.miata.engine.TrafficLightManager;
 import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.garage.Garage;
+import com.group12.miata.logic.industries.Industry;
+import com.group12.miata.logic.transport.FreightType;
 import com.group12.miata.logic.transport.StopManager;
 import com.group12.miata.logic.vehicles.Lane;
 import com.group12.miata.logic.vehicles.Vehicle;
@@ -39,6 +41,7 @@ public class MapPanel extends JPanel {
     private ClickMode clickMode = ClickMode.BUILD_ROAD;
     private BiConsumer<Integer, Integer> externalClickHandler;
     private int selX = -1, selY = -1;
+    private int hoverX = -1, hoverY = -1;
 
     private static final Color EMPTY     = new Color(198, 171, 127);
     private static final Color EMPTY_ALT = new Color(207, 181, 137);
@@ -72,6 +75,26 @@ public class MapPanel extends JPanel {
                 if (externalClickHandler != null) externalClickHandler.accept(x, y);
                 repaint();
             }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                hoverX = -1;
+                hoverY = -1;
+            }
+        });
+
+        addMouseMotionListener(new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                int x = e.getX() / tileSize, y = e.getY() / tileSize;
+                if (x < 0 || x >= map.getWidth() || y < 0 || y >= map.getHeight()) {
+                    hoverX = -1;
+                    hoverY = -1;
+                    return;
+                }
+                hoverX = x;
+                hoverY = y;
+            }
         });
     }
 
@@ -97,6 +120,7 @@ public class MapPanel extends JPanel {
             g2.setStroke(new BasicStroke(2f));
             g2.drawRect(selX * tileSize, selY * tileSize, tileSize, tileSize);
         }
+        drawHoverIndustryInfo(g2);
         g2.dispose();
     }
 
@@ -203,6 +227,73 @@ public class MapPanel extends JPanel {
             else   { g.fillRect(px+1,py+2,2,2); g.fillRect(px+tileSize-3,py+2,2,2); g.fillRect(px+1,py+tileSize-4,2,2); g.fillRect(px+tileSize-3,py+tileSize-4,2,2); }
 
             // Cargo label
+        }
+    }
+
+    private void drawHoverIndustryInfo(Graphics2D g) {
+        if (hoverX < 0 || hoverY < 0) {
+            return;
+        }
+
+        if (hoverX >= map.getWidth() || hoverY >= map.getHeight()) {
+            return;
+        }
+
+        if (map.getTile(hoverX, hoverY).getType() != TileType.INDUSTRY) {
+            return;
+        }
+
+        Industry industry = map.getTile(hoverX, hoverY).getIndustry();
+        if (industry == null) {
+            return;
+        }
+
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        lines.add(industry.getType().toString());
+
+        for (FreightType type : industry.getOutputs()) {
+            int stored = industry.getStoredAmount(type);
+            lines.add(type + ": " + Math.max(0, stored));
+        }
+
+        if (lines.size() == 1) {
+            lines.add("No outputs");
+        }
+
+        Font font = new Font("SansSerif", Font.PLAIN, 9);
+        g.setFont(font);
+        int padding = 4;
+        int lineHeight = g.getFontMetrics().getHeight();
+        int maxWidth = 0;
+        for (String line : lines) {
+            maxWidth = Math.max(maxWidth, g.getFontMetrics().stringWidth(line));
+        }
+
+        int boxWidth = maxWidth + padding * 2;
+        int boxHeight = lineHeight * lines.size() + padding * 2;
+
+        int px = hoverX * tileSize;
+        int py = hoverY * tileSize;
+
+        int boxX = px;
+        int boxY = py - boxHeight - 4;
+        if (boxY < 0) {
+            boxY = py + tileSize + 4;
+        }
+        if (boxX + boxWidth > getWidth()) {
+            boxX = Math.max(2, getWidth() - boxWidth - 2);
+        }
+
+        g.setColor(new Color(15, 15, 18, 210));
+        g.fillRoundRect(boxX, boxY, boxWidth, boxHeight, 6, 6);
+        g.setColor(new Color(255, 255, 255, 200));
+        g.drawRoundRect(boxX, boxY, boxWidth, boxHeight, 6, 6);
+
+        g.setColor(Color.WHITE);
+        int textY = boxY + padding + g.getFontMetrics().getAscent();
+        for (String line : lines) {
+            g.drawString(line, boxX + padding, textY);
+            textY += lineHeight;
         }
     }
 

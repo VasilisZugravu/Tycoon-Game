@@ -2,6 +2,7 @@ package com.group12.miata.logic.city;
 
 import com.group12.miata.logic.economy.Econ;
 import com.group12.miata.logic.transport.FreightType;
+import com.group12.miata.util.GameLog;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -23,7 +24,11 @@ public class CityClass implements City {
             return false; // Invalid input
         }
 
-        econ.addBalance(getMaterialPrice(type) * amount);
+        int earned = getMaterialPrice(type) * amount;
+        econ.addBalance(earned);
+        if (earned > 0) {
+            GameLog.log("City " + cityName + " earned $" + earned + " from " + amount + " " + type + ".");
+        }
         return true;
     }
 

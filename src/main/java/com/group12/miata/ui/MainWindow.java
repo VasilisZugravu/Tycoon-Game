@@ -2,8 +2,12 @@ package com.group12.miata.ui;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
+import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import com.group12.miata.engine.Direction;
@@ -29,6 +33,7 @@ import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
 import com.group12.miata.persistence.SaveService;
+import com.group12.miata.util.GameLog;
 import java.nio.file.Path;
 
 public class MainWindow extends JFrame {
@@ -45,12 +50,18 @@ public class MainWindow extends JFrame {
     private static final int ROAD_COST = 100;
     private static final int TRAFFIC_LIGHT_COST = 500;
     private static final int GARAGE_COST = 2000;
+    private static final int EVENT_LOG_LIMIT = 100;
+    private static final String SAVE_EXTENSION = "json";
+    private static final String SAVE_FILTER_DESCRIPTION = "Miata save files (*.json)";
 
     private JLabel statusLabel, fundsLabel, speedLabel, tickLabel, fleetInfoLabel, tileInfoLabel;
     private JComboBox<VehicleModels> buyCombo;
     private JComboBox<String> vehicleCombo;
+    private final DefaultListModel<String> eventLogModel = new DefaultListModel<>();
+    private JList<String> eventLogList;
+    private final List<Integer> vehicleComboIds = new ArrayList<>();
     private final List<Stop> pendingRoute = new ArrayList<>();
-    private int lastVehicleCount = -1;
+    private Path lastSaveDir = Path.of("saves");
 
     private JButton roadBtn, busStopBtn, freightBtn, routeBtn, inspectBtn, tlBtn, garageBtn;
     private MapPanel.ClickMode currentMode = MapPanel.ClickMode.BUILD_ROAD;
@@ -93,6 +104,8 @@ public class MainWindow extends JFrame {
 
         add(buildSidebar(), BorderLayout.EAST);
         add(buildStatusBar(), BorderLayout.SOUTH);
+
+        GameLog.subscribe(this::appendEvent);
 
         new Timer(300, e -> refresh()).start();
         setMode(MapPanel.ClickMode.BUILD_ROAD);
@@ -250,6 +263,22 @@ public class MainWindow extends JFrame {
         sb.add(fc); sb.add(Box.createVerticalStrut(8));
         sb.add(tc); sb.add(Box.createVerticalStrut(8));
         sb.add(lg); sb.add(Box.createVerticalStrut(8));
+
+        JPanel lc = card();
+        lc.add(title("Activity"));
+        lc.add(Box.createVerticalStrut(4));
+        eventLogList = new JList<>(eventLogModel);
+        eventLogList.setVisibleRowCount(6);
+        eventLogList.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        eventLogList.setForeground(TEXT);
+        eventLogList.setBackground(CARD);
+        eventLogList.setFocusable(false);
+        JScrollPane logScroll = new JScrollPane(eventLogList);
+        logScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        logScroll.setPreferredSize(new Dimension(210, 120));
+        logScroll.setMaximumSize(new Dimension(Short.MAX_VALUE, 140));
+        lc.add(logScroll);
+        sb.add(lc); sb.add(Box.createVerticalStrut(8));
 
         // Minimap
         JPanel mm = card();
@@ -468,9 +497,8 @@ public class MainWindow extends JFrame {
 
     private Vehicle getSelectedVehicle() {
         if (fleetManager == null) return null;
-        int i = vehicleCombo.getSelectedIndex();
-        List<Vehicle> vs = fleetManager.getAllVehicles();
-        return (i >= 0 && i < vs.size()) ? vs.get(i) : null;
+        int id = getSelectedVehicleId();
+        return id >= 0 ? fleetManager.getVehicle(id) : null;
     }
 
     private void setMode(MapPanel.ClickMode mode) {
@@ -506,35 +534,147 @@ public class MainWindow extends JFrame {
         fleetInfoLabel.setText("<html>Vehicles: <b>" + vc + "</b> Garages: <b>" + gc
                 + "</b><br>Bus: <b>" + bs + "</b> Freight: <b>" + fs + "</b> Route pts: <b>" + pendingRoute.size() + "</b></html>");
 
-        // Only rebuild vehicle combo when count changes (fixes glitch)
-        if (vc != lastVehicleCount) {
-            lastVehicleCount = vc;
-            int sel = vehicleCombo.getSelectedIndex();
+        refreshVehicleCombo();
+    }
+
+    private void refreshVehicleCombo() {
+        if (fleetManager == null) {
             vehicleCombo.removeAllItems();
-            if (fleetManager != null) for (Vehicle v : fleetManager.getAllVehicles()) {
-                int amt = 0;
-                String cargo = amt > 0 ? " carrying " + "" + ":" + amt : "";
-                vehicleCombo.addItem("#" + v.getId() + " " + v.getModel() + " [" + v.getType() + "] (" + v.getState() + ")" + cargo);
-            }
-            if (sel >= 0 && sel < vehicleCombo.getItemCount()) vehicleCombo.setSelectedIndex(sel);
+            vehicleComboIds.clear();
+            return;
         }
+
+        int selectedId = getSelectedVehicleId();
+        List<Vehicle> vehicles = new ArrayList<>(fleetManager.getAllVehicles());
+        vehicles.sort(Comparator.comparingInt(Vehicle::getId));
+
+        vehicleCombo.removeAllItems();
+        vehicleComboIds.clear();
+        for (Vehicle v : vehicles) {
+            vehicleComboIds.add(v.getId());
+            vehicleCombo.addItem(formatVehicleLabel(v));
+        }
+
+        if (selectedId >= 0) {
+            int index = vehicleComboIds.indexOf(selectedId);
+            if (index >= 0) {
+                vehicleCombo.setSelectedIndex(index);
+            }
+        }
+    }
+
+    private int getSelectedVehicleId() {
+        int index = vehicleCombo.getSelectedIndex();
+        if (index < 0 || index >= vehicleComboIds.size()) {
+            return -1;
+        }
+        return vehicleComboIds.get(index);
+    }
+
+    private String formatVehicleLabel(Vehicle v) {
+        if (v == null) {
+            return "";
+        }
+        int amt = v.getCarryingAmount();
+        String cargo = amt > 0 ? " carrying " + v.getCarryingType() + ":" + amt : "";
+        return "#" + v.getId() + " " + v.getModel() + " [" + v.getType() + "] (" + v.getState() + ")" + cargo;
     }
 
     private void status(String msg) { statusLabel.setText(msg); }
 
-    private void doSave() {
-        if (econManager == null) { status("Cannot save — economy not available."); return; }
+    private void appendEvent(String message) {
+        if (message == null || message.isBlank()) {
+            return;
+        }
+        Runnable task = () -> {
+            eventLogModel.addElement(message);
+            if (eventLogModel.size() > EVENT_LOG_LIMIT) {
+                eventLogModel.remove(0);
+            }
+            if (eventLogList != null && !eventLogModel.isEmpty()) {
+                int lastIndex = eventLogModel.size() - 1;
+                eventLogList.ensureIndexIsVisible(lastIndex);
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeLater(task);
+        }
+    }
+
+    private JFileChooser buildSaveChooser(String title) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(title);
+        chooser.setFileFilter(new FileNameExtensionFilter(SAVE_FILTER_DESCRIPTION, SAVE_EXTENSION));
+        chooser.setAcceptAllFileFilterUsed(false);
+        Path dir = getSaveChooserDirectory();
+        if (dir != null) {
+            chooser.setCurrentDirectory(dir.toFile());
+        }
+        return chooser;
+    }
+
+    private Path getSaveChooserDirectory() {
+        Path dir = lastSaveDir != null ? lastSaveDir : Path.of("saves");
         try {
-            SaveService.save(Path.of("savegame.json"), engine, map, econManager, trafficLightManager);
-            status("Game saved to savegame.json");
+            Files.createDirectories(dir);
+        } catch (Exception ignored) { }
+        return dir;
+    }
+
+    private Path ensureSaveExtension(Path path) {
+        if (path == null || path.getFileName() == null) {
+            return path;
+        }
+        String name = path.getFileName().toString();
+        String suffix = "." + SAVE_EXTENSION;
+        if (!name.toLowerCase().endsWith(suffix)) {
+            return path.resolveSibling(name + suffix);
+        }
+        return path;
+    }
+
+    private Path promptSavePath() {
+        JFileChooser chooser = buildSaveChooser("Save Game");
+        chooser.setSelectedFile(new File("savegame." + SAVE_EXTENSION));
+        int result = chooser.showSaveDialog(this);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return null;
+        }
+        Path path = chooser.getSelectedFile().toPath();
+        lastSaveDir = path.getParent();
+        return ensureSaveExtension(path);
+    }
+
+    private Path promptLoadPath() {
+        JFileChooser chooser = buildSaveChooser("Load Game");
+        int result = chooser.showOpenDialog(this);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return null;
+        }
+        Path path = chooser.getSelectedFile().toPath();
+        lastSaveDir = path.getParent();
+        return path;
+    }
+
+    private void doSave() {
+        if (econManager == null) { status("Cannot save - economy not available."); return; }
+        Path path = promptSavePath();
+        if (path == null) { status("Save cancelled."); return; }
+        try {
+            SaveService.save(path, engine, map, econManager, trafficLightManager);
+            status("Game saved to " + path.toAbsolutePath());
         } catch (Exception e) { status("Save failed: " + e.getMessage()); }
     }
 
     private void doLoad() {
-        if (econManager == null) { status("Cannot load — economy not available."); return; }
+        if (econManager == null) { status("Cannot load - economy not available."); return; }
+        Path path = promptLoadPath();
+        if (path == null) { status("Load cancelled."); return; }
         try {
-            SaveService.load(Path.of("savegame.json"), engine, map, econManager, trafficLightManager);
-            status("Game loaded from savegame.json");
+            SaveService.load(path, engine, map, econManager, trafficLightManager);
+            status("Game loaded from " + path.toAbsolutePath());
             refresh();
         } catch (Exception e) { status("Load failed: " + e.getMessage()); }
     }
