@@ -20,8 +20,8 @@ class LogicVehiclesTest {
         GameMap map = new GameMap();
         Pathfinder pathfinder = new Pathfinder(map);
 
-        Lane start = new Lane(12, 11, com.group12.miata.engine.Direction.EAST);
-        Lane end = new Lane(36, 11, com.group12.miata.engine.Direction.WEST);
+        Lane start = new Lane(12, 12, com.group12.miata.engine.Direction.EAST);
+        Lane end = new Lane(60, 12, com.group12.miata.engine.Direction.WEST);
 
         Queue<Lane> route = pathfinder.findPath(start, end);
 
