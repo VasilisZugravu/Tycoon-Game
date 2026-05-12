@@ -1,8 +1,10 @@
 package com.group12.miata.logic.vehicles;
 
 import com.group12.miata.logic.garage.FleetManager;
+import com.group12.miata.logic.industries.Industry;
 import com.group12.miata.logic.transport.*;
 import com.group12.miata.map.GameMap;
+import com.group12.miata.util.GameLog;
 
 public class Truck extends BaseVehicle {
     private FreightType freightCarrying;
@@ -57,19 +59,23 @@ public class Truck extends BaseVehicle {
 
         int loaded = stop.loadFreight(freightCarrying, this.getCapacity() - fillLevel);
 
-        if (loaded == 0 || (loaded == -1 && fillLevel>0)) { // City or empty industry
-            return;
-        }
-        else if (loaded == -1 && fillLevel==0) {
-            // The material we were carrying was not offered here, change to the first available
+        if (fillLevel == 0 && (loaded == 0 || loaded == -1)) {
             FreightType availableMaterial = stop.offerMaterialType();
-            if (availableMaterial != null) {
+            if (availableMaterial != null && availableMaterial != freightCarrying) {
                 freightCarrying = availableMaterial;
                 loaded = stop.loadFreight(freightCarrying, this.getCapacity());
             }
         }
 
+        if (loaded <= 0) {
+            return;
+        }
+
         fillLevel += loaded;
+        Industry industry = stop.getAttachedIndustry();
+        String source = industry != null ? industry.getType().toString() : "freight stop";
+        GameLog.log("Truck #" + getId() + " picked up " + loaded + " " + freightCarrying
+                + " from " + source + " at (" + stop.getX() + "," + stop.getY() + ").");
     }
 
     private void unloadFreight(FreightStop stop) {

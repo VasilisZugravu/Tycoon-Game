@@ -11,8 +11,8 @@ class GameMapForestGenerationTest {
     void mapInitializationHasExpectedDimensionsAndCoreTileCounts() {
         GameMap map = new GameMap();
 
-        assertEquals(50, map.getWidth());
-        assertEquals(50, map.getHeight());
+        assertEquals(75, map.getWidth());
+        assertEquals(75, map.getHeight());
 
         int cityTiles = 0;
         int industryTiles = 0;
@@ -31,8 +31,8 @@ class GameMapForestGenerationTest {
             }
         }
 
-        // 3 cities, each 3x3 = 27 tiles.
-        assertEquals(27, cityTiles);
+        // 6 cities, each 3x3 = 54 tiles.
+        assertEquals(54, cityTiles);
         // 8 industries, each 2x2 = 32 tiles.
         assertEquals(32, industryTiles);
         assertTrue(roadTiles > 0, "Expected roads to be generated during map initialization.");
@@ -60,10 +60,10 @@ class GameMapForestGenerationTest {
         GameMap map = new GameMap();
 
         // City anchor from initial layout.
-        assertTrue(map.getTile(10, 10).getType() == TileType.CITY);
+        assertTrue(map.getTile(9, 11).getType() == TileType.CITY);
 
         // Industry anchors from initial layout.
-        assertTrue(map.getTile(4, 18).getType() == TileType.INDUSTRY);
-        assertTrue(map.getTile(45, 32).getType() == TileType.INDUSTRY);
+        assertTrue(map.getTile(5, 40).getType() == TileType.INDUSTRY);
+        assertTrue(map.getTile(69, 35).getType() == TileType.INDUSTRY);
     }
 }
