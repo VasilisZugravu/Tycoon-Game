@@ -13,6 +13,9 @@ public class GarageClass implements Garage{
     private boolean roadAccess;
     private final int x;
     private final int y;
+    private final int entranceX;
+    private final int entranceY;
+    private final boolean legacyPlacement;
 
     private final Direction direction;
     private final Lane entrance;
@@ -26,13 +29,21 @@ public class GarageClass implements Garage{
         this.x = x;
         this.y = y;
         this.direction = direction;
-
-        this.entrance = new Lane(x, y, direction);
-
         this.map = map;
         this.economy = economy;
 
-        roadAccess = map.isRoad(x, y) && !map.isCrossroad(x, y);
+        this.legacyPlacement = map.isRoad(x, y);
+        if (legacyPlacement) {
+            this.entranceX = x;
+            this.entranceY = y;
+        } else {
+            int[] offset = directionOffset(direction);
+            this.entranceX = x + offset[0];
+            this.entranceY = y + offset[1];
+        }
+
+        this.entrance = new Lane(entranceX, entranceY, direction);
+        refreshAccess();
     }
 
     @Override
@@ -122,7 +133,35 @@ public class GarageClass implements Garage{
 
     @Override
     public boolean hasAccess (){
-        roadAccess = map.isRoad(x, y) && !map.isCrossroad(x, y);
+        refreshAccess();
         return roadAccess;
+    }
+
+    private void refreshAccess() {
+        if (legacyPlacement) {
+            roadAccess = map.isRoad(entranceX, entranceY) && !map.isCrossroad(entranceX, entranceY);
+            return;
+        }
+
+        if (!map.isInBounds(x, y) || map.isRoad(x, y)) {
+            roadAccess = false;
+            return;
+        }
+
+        if (!map.isInBounds(entranceX, entranceY)) {
+            roadAccess = false;
+            return;
+        }
+
+        roadAccess = map.isRoad(entranceX, entranceY) && !map.isCrossroad(entranceX, entranceY);
+    }
+
+    private static int[] directionOffset(Direction direction) {
+        return switch (direction) {
+            case NORTH -> new int[] { 0, -1 };
+            case SOUTH -> new int[] { 0, 1 };
+            case EAST -> new int[] { 1, 0 };
+            case WEST -> new int[] { -1, 0 };
+        };
     }
 }

@@ -4,6 +4,8 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -98,7 +100,12 @@ public class MainWindow extends JFrame {
         mapPanel.setTrafficLightManager(trafficLightManager);
         mapPanel.setExternalClickHandler(this::onMapClick);
         JScrollPane scroll = new JScrollPane(mapPanel);
+        mapPanel.setViewport(scroll.getViewport());
         scroll.setBorder(new EmptyBorder(8, 0, 8, 0));
+        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
+        scroll.setWheelScrollingEnabled(false);
+        scroll.getViewport().setScrollMode(JViewport.BLIT_SCROLL_MODE);
         scroll.getViewport().setBackground(BG);
         add(scroll, BorderLayout.CENTER);
 
@@ -289,24 +296,47 @@ public class MainWindow extends JFrame {
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 int w = map.getWidth(), h = map.getHeight();
-                int pw = getWidth(), ph = getHeight();
-                float sx = (float) pw / w, sy = (float) ph / h;
-                for (int y = 0; y < h; y++)
+                if (w <= 0 || h <= 0) return;
+
+                double maxHalfWByWidth = getWidth() / (double) (w + h);
+                double maxHalfWByHeight = getHeight() / (double) (w + h) * 2.0;
+                double halfW = Math.max(1.0, Math.min(maxHalfWByWidth, maxHalfWByHeight));
+                double halfH = halfW / 2.0;
+                int originX = (int) Math.round((h - 1) * halfW + halfW + 2);
+                int originY = 4;
+
+                int maxSum = w + h - 2;
+                for (int sum = 0; sum <= maxSum; sum++) {
                     for (int x = 0; x < w; x++) {
+                        int y = sum - x;
+                        if (y < 0 || y >= h) continue;
                         TileType t = map.getTile(x, y).getType();
                         g.setColor(switch (t) {
-                            case ROAD -> new Color(88,92,98); case CITY -> new Color(74,120,210);
-                            case INDUSTRY -> new Color(209,80,70); case FOREST -> new Color(75,165,95);
-                            default -> new Color(198,171,127);
+                            case ROAD -> new Color(88, 92, 98);
+                            case CITY -> new Color(74, 120, 210);
+                            case INDUSTRY -> new Color(209, 80, 70);
+                            case FOREST -> new Color(75, 165, 95);
+                            default -> new Color(198, 171, 127);
                         });
-                        g.fillRect((int)(x*sx), (int)(y*sy), Math.max(1,(int)sx), Math.max(1,(int)sy));
+
+                        int cx = (int) Math.round(originX + (x - y) * halfW);
+                        int cy = (int) Math.round(originY + (x + y) * halfH);
+                        int hw = Math.max(1, (int) Math.round(halfW));
+                        int hh = Math.max(1, (int) Math.round(halfH));
+                        int[] xs = new int[] { cx, cx + hw, cx, cx - hw };
+                        int[] ys = new int[] { cy - hh, cy, cy + hh, cy };
+                        g.fillPolygon(xs, ys, xs.length);
                     }
-                // Draw vehicles
+                }
+
                 if (fleetManager != null) {
-                    g.setColor(new Color(244,205,73));
+                    g.setColor(new Color(244, 205, 73));
                     for (Vehicle v : fleetManager.getAllVehicles()) {
                         var pos = v.getCurrentPosition();
-                        if (pos != null) g.fillRect((int)(pos.x()*sx)-1, (int)(pos.y()*sy)-1, 3, 3);
+                        if (pos == null) continue;
+                        int cx = (int) Math.round(originX + (pos.x() - pos.y()) * halfW);
+                        int cy = (int) Math.round(originY + (pos.x() + pos.y()) * halfH);
+                        g.fillOval(cx - 2, cy - 2, 4, 4);
                     }
                 }
             }
@@ -315,6 +345,30 @@ public class MainWindow extends JFrame {
         minimap.setMaximumSize(new Dimension(210, 210));
         minimap.setBackground(BG);
         minimap.setAlignmentX(Component.LEFT_ALIGNMENT);
+        minimap.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int w = map.getWidth();
+                int h = map.getHeight();
+                if (w <= 0 || h <= 0) return;
+
+                double maxHalfWByWidth = minimap.getWidth() / (double) (w + h);
+                double maxHalfWByHeight = minimap.getHeight() / (double) (w + h) * 2.0;
+                double halfW = Math.max(1.0, Math.min(maxHalfWByWidth, maxHalfWByHeight));
+                double halfH = halfW / 2.0;
+                double originX = (h - 1) * halfW + halfW + 2;
+                double originY = 4;
+
+                double relX = e.getX() - originX;
+                double relY = e.getY() - originY;
+                double gx = (relX / halfW + relY / halfH) / 2.0;
+                double gy = (relY / halfH - relX / halfW) / 2.0;
+                int tileX = (int) Math.floor(gx);
+                int tileY = (int) Math.floor(gy);
+                if (tileX < 0 || tileX >= w || tileY < 0 || tileY >= h) return;
+                mapPanel.centerViewOnTile(tileX, tileY);
+            }
+        });
         new Timer(500, e -> minimap.repaint()).start();
         mm.add(minimap);
         sb.add(mm);
@@ -397,9 +451,11 @@ public class MainWindow extends JFrame {
                 });
             }
             case PLACE_GARAGE -> {
+                Direction entranceDir = findGarageEntranceDirection(x, y);
+                if (entranceDir == null) { status("Garage must be placed next to a road (not on it)."); return; }
                 if (!economy.spendBalance(GARAGE_COST)) { status("Not enough funds for garage ($" + GARAGE_COST + ")."); return; }
                 try {
-                    GarageClass garage = new GarageClass(x, y, Direction.SOUTH, map, economy);
+                    GarageClass garage = new GarageClass(x, y, entranceDir, map, economy);
                     if (fleetManager != null && fleetManager.registerGarage(garage)) {
                         status("Garage built at (" + x + "," + y + "). -$" + GARAGE_COST);
                     } else {
@@ -448,6 +504,17 @@ public class MainWindow extends JFrame {
         StopManager.Coord c = new StopManager.Coord(x, y);
         Stop s = stopManager.getBusStops().get(c);
         return s != null ? s : stopManager.getFreightStops().get(c);
+    }
+
+    private Direction findGarageEntranceDirection(int x, int y) {
+        if (!map.isInBounds(x, y) || map.isRoad(x, y)) {
+            return null;
+        }
+        if (map.isRoad(x, y - 1) && !map.isCrossroad(x, y - 1)) return Direction.NORTH;
+        if (map.isRoad(x + 1, y) && !map.isCrossroad(x + 1, y)) return Direction.EAST;
+        if (map.isRoad(x, y + 1) && !map.isCrossroad(x, y + 1)) return Direction.SOUTH;
+        if (map.isRoad(x - 1, y) && !map.isCrossroad(x - 1, y)) return Direction.WEST;
+        return null;
     }
 
     // ── Actions ───────────────────────────────────────────────────────────────
@@ -518,7 +585,7 @@ public class MainWindow extends JFrame {
             case ADD_ROUTE_POINT -> "Route — click stops, then Assign Route.";
             case INSPECT -> "Inspect — click any tile for details.";
             case PLACE_TRAFFIC_LIGHT -> "Traffic Light — click a crossroad ($" + TRAFFIC_LIGHT_COST + ").";
-            case PLACE_GARAGE -> "Garage — click a road tile ($" + GARAGE_COST + ").";
+            case PLACE_GARAGE -> "Garage — click a tile adjacent to road ($" + GARAGE_COST + ").";
         });
     }
 
@@ -544,15 +611,36 @@ public class MainWindow extends JFrame {
             return;
         }
 
+        if (vehicleCombo.isPopupVisible()) {
+            return;
+        }
+
         int selectedId = getSelectedVehicleId();
         List<Vehicle> vehicles = new ArrayList<>(fleetManager.getAllVehicles());
         vehicles.sort(Comparator.comparingInt(Vehicle::getId));
 
+        List<Integer> newIds = new ArrayList<>(vehicles.size());
+        List<String> newLabels = new ArrayList<>(vehicles.size());
+        for (Vehicle v : vehicles) {
+            newIds.add(v.getId());
+            newLabels.add(formatVehicleLabel(v));
+        }
+
+        if (isSameVehicleCombo(newIds, newLabels)) {
+            if (selectedId >= 0) {
+                int index = newIds.indexOf(selectedId);
+                if (index >= 0 && vehicleCombo.getSelectedIndex() != index) {
+                    vehicleCombo.setSelectedIndex(index);
+                }
+            }
+            return;
+        }
+
         vehicleCombo.removeAllItems();
         vehicleComboIds.clear();
-        for (Vehicle v : vehicles) {
-            vehicleComboIds.add(v.getId());
-            vehicleCombo.addItem(formatVehicleLabel(v));
+        for (int i = 0; i < newIds.size(); i++) {
+            vehicleComboIds.add(newIds.get(i));
+            vehicleCombo.addItem(newLabels.get(i));
         }
 
         if (selectedId >= 0) {
@@ -561,6 +649,26 @@ public class MainWindow extends JFrame {
                 vehicleCombo.setSelectedIndex(index);
             }
         }
+    }
+
+    private boolean isSameVehicleCombo(List<Integer> newIds, List<String> newLabels) {
+        if (vehicleComboIds.size() != newIds.size()) {
+            return false;
+        }
+        if (vehicleCombo.getItemCount() != newLabels.size()) {
+            return false;
+        }
+        for (int i = 0; i < newIds.size(); i++) {
+            Integer currentId = vehicleComboIds.get(i);
+            if (currentId == null || !currentId.equals(newIds.get(i))) {
+                return false;
+            }
+            String currentLabel = vehicleCombo.getItemAt(i);
+            if (currentLabel == null || !currentLabel.equals(newLabels.get(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private int getSelectedVehicleId() {

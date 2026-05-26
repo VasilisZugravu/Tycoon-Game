@@ -6,8 +6,7 @@ import com.group12.miata.logic.vehicles.Vehicle;
 import java.util.Queue;
 
 public interface Garage {
-    // The garage instance needs the x, y, direction of the ROAD IN FRONT OF THE ENTRANCE NOT THE BUILDING SPRITE
-    // Also needs gamemap instance
+    // The x,y are the building tile; the entrance lane is the adjacent road in the given direction.
 
     int getX();
     int getY();
