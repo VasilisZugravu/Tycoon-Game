@@ -13,11 +13,11 @@ import com.group12.miata.map.IndustryType;
 import com.group12.miata.map.Tile;
 import com.group12.miata.map.TileType;
 import com.group12.miata.map.TileTypeQueryService;
+import com.group12.miata.util.GameLog;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-// import ui.StatusWindow;
 
 public class GameEngine implements Runnable, VehicleTrafficControl {
     private GameSpeed currentSpeed = GameSpeed.NORMAL;
@@ -33,16 +33,13 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
     private int tickCount = 0;
     private boolean entitiesInitialized = false;
     private final List<Tickable> tickables = new CopyOnWriteArrayList<>();
-    // private final StatusWindow statusWindow;
 
-    public GameEngine(GameMap map/*, StatusWindow statusWindow*/) {
+    public GameEngine(GameMap map) {
         this.map = map;
-        // this.statusWindow = statusWindow;
     }
 
     public void setSpeed(GameSpeed speed) {
         this.currentSpeed = speed;
-        // statusWindow.update(tickCount, currentSpeed);
     }
 
     public void stopEngine() {
@@ -121,8 +118,7 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
         if (map.getTile(x, y).getType() == TileType.FOREST) {
             pendingForestX = x;
             pendingForestY = y;
-            System.out.println("Forest tile at (" + x + "," + y + ") requires extra $"
-                    + forestRoadExtraCost + ". Type: payforest yes | payforest no");
+            GameLog.log("Forest tile at (" + x + "," + y + ") requires extra $" + forestRoadExtraCost + ".");
             return BuildResult.ERROR_FOREST_REQUIRES_EXTRA_PAYMENT;
         }
 
@@ -161,7 +157,7 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
                 Thread.sleep(currentSpeed == GameSpeed.PAUSE ? 100 : currentSpeed.tickIntervalMs);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                System.out.println("Engine thread interrupted.");
+                GameLog.log("Engine thread interrupted.");
             }
         }
     }

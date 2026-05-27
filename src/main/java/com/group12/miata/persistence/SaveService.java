@@ -53,6 +53,9 @@ public final class SaveService {
     public static void load(Path path, GameEngine engine, GameMap map, EconManager economy, TrafficLightManager trafficLightManager) throws IOException {
         String json = Files.readString(path);
         GameState state = GSON.fromJson(json, GameState.class);
+        if (state == null) {
+            throw new IllegalStateException("Save file is empty or invalid.");
+        }
         apply(state, engine, map, economy, trafficLightManager);
     }
 
@@ -136,8 +139,26 @@ public final class SaveService {
     }
 
     private static void apply(GameState state, GameEngine engine, GameMap map, EconManager economy, TrafficLightManager trafficLightManager) {
-        if (state == null || state.map() == null) {
-            return;
+        if (state == null) {
+            throw new IllegalStateException("Save file is empty or invalid.");
+        }
+
+        if (state.version() != SAVE_VERSION) {
+            throw new IllegalStateException("Unsupported save version: " + state.version());
+        }
+
+        if (state.map() == null) {
+            throw new IllegalStateException("Save file missing map data.");
+        }
+
+        List<GameState.TileState> tiles = state.map().tiles();
+        if (tiles == null) {
+            throw new IllegalStateException("Save file missing map tiles.");
+        }
+
+        int expectedTiles = state.map().width() * state.map().height();
+        if (tiles.size() != expectedTiles) {
+            throw new IllegalStateException("Save map tile count mismatch (expected " + expectedTiles + ", got " + tiles.size() + ").");
         }
 
         if (state.map().width() != map.getWidth() || state.map().height() != map.getHeight()) {
@@ -148,7 +169,7 @@ public final class SaveService {
         engine.setPendingForestPayment(state.pendingForestX(), state.pendingForestY());
         economy.setBalance(state.economyBalance());
 
-        for (GameState.TileState tileState : state.map().tiles()) {
+        for (GameState.TileState tileState : tiles) {
             Tile tile = map.getTile(tileState.x(), tileState.y());
             tile.setType(tileState.type());
             tile.setIndustryType(tileState.industryType());

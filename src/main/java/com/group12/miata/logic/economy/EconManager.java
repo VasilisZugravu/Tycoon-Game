@@ -1,7 +1,10 @@
 package com.group12.miata.logic.economy;
 
-public class EconManager implements Econ{
+import com.group12.miata.util.GameLog;
+
+public class EconManager implements Econ {
     private int money;
+    private boolean bankrupt;
 
     public EconManager(int startingMoney) {
         this.money = startingMoney; // Would probably be defined in main during startup or fetched from a save file.
@@ -14,6 +17,9 @@ public class EconManager implements Econ{
 
     public void setBalance(int balance) {
         this.money = Math.max(0, balance);
+        if (this.money > 0) {
+            bankrupt = false;
+        }
     }
 
     @Override
@@ -32,12 +38,22 @@ public class EconManager implements Econ{
 
     @Override
     public void mandatoryCharge(int amount) {
+        if (amount <= 0) {
+            return;
+        }
         if (money >= amount) {
             money -= amount;
-        } else if (money < amount) {
-            System.out.println("Bankruptcy");
+            return;
         }
 
+        money = 0;
+        if (!bankrupt) {
+            bankrupt = true;
+            GameLog.log("Bankruptcy: unable to cover mandatory charge of $" + amount + ".");
+        }
     }
-    // TODO Add bankruptcy actions (Game over screen?)
+
+    public boolean isBankrupt() {
+        return bankrupt;
+    }
 }

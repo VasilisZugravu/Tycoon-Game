@@ -7,7 +7,7 @@ import java.util.Map;
 
 public enum AllIndustries {
     MINE(new IndustryDefinition(
-            IndustryType.IRON_MINE, // TODO: Change when Engine does
+            IndustryType.IRON_MINE,
             IndustryKind.HARVESTER,
             Map.of(),
             Map.of(FreightType.IRON, 2,

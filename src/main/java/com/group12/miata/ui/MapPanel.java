@@ -5,6 +5,9 @@ import javax.swing.JPanel;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -22,8 +25,7 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 import java.awt.geom.AffineTransform;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -46,6 +48,7 @@ import com.group12.miata.logic.vehicles.Vehicle;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.Tile;
 import com.group12.miata.map.TileType;
+import com.group12.miata.util.GameLog;
 
 public class MapPanel extends JPanel {
 
@@ -117,16 +120,10 @@ public class MapPanel extends JPanel {
     private static final Color BG_TOP    = new Color(22, 28, 36);
     private static final Color BG_BOTTOM = new Color(32, 40, 50);
 
-    private static final String CARS_ATLAS_PATH = "src/main/java/com/group12/miata/Sprites/cars/cars.atlas";
-    private static final String CARS_IMAGE_PATH = "src/main/java/com/group12/miata/Sprites/cars/cars.png";
-    private static final String CP_SHEET_PATH = "src/main/java/com/group12/miata/Sprites/CP_V1.1.0_nyknck/CP_V1.1.0_nyknck/CP_V1.0.4_nyknck/CP_V1.0.4.png";
-    private static final int CP_TILE_SIZE = 16;
+    private static final String RESOURCE_ROOT = "/com/group12/miata/Sprites";
+    private static final String CARS_ATLAS_PATH = RESOURCE_ROOT + "/cars/cars.atlas";
+    private static final String CARS_IMAGE_PATH = RESOURCE_ROOT + "/cars/cars.png";
 
-    private BufferedImage forestTileA;
-    private BufferedImage forestTileB;
-    private BufferedImage cpSheet;
-    private BufferedImage roadTile;
-    private final List<BufferedImage> cityTiles = new ArrayList<>();
     private BufferedImage carsAtlasImage;
     private BufferedImage miataSprite;
     private BufferedImage sedanSprite;
@@ -140,8 +137,6 @@ public class MapPanel extends JPanel {
         this.fleetManager = fleetManager;
         setBackground(BG_TOP);
         updateProjection();
-        loadForestTiles();
-        loadCityRoadTiles();
         loadCarSprites();
         repaintTimer = new Timer(FRAME_MS, e -> repaint());
         repaintTimer.setCoalesce(true);
@@ -598,11 +593,6 @@ public class MapPanel extends JPanel {
         g.fillPolygon(top);
     }
 
-    private void loadForestTiles() {
-        forestTileA = loadSprite("src/main/java/com/group12/miata/Sprites/tile_0028.png");
-        forestTileB = loadSprite("src/main/java/com/group12/miata/Sprites/tile_0029.png");
-    }
-
     private void drawRoadTile(Graphics2D g, int x, int y, int cx, int cy, Color roadColor, Color lineColor) {
         int inset = Math.max(2, isoHalfW / 4);
         int roadHalfW = Math.max(4, isoHalfW - inset);
@@ -711,42 +701,6 @@ public class MapPanel extends JPanel {
         return type == TileType.INDUSTRY;
     }
 
-    private void loadCityRoadTiles() {
-        cpSheet = loadSprite(CP_SHEET_PATH);
-        if (cpSheet == null) return;
-        roadTile = getSheetTile(3, 40);
-
-        cityTiles.clear();
-        addCityTile(7, 3);
-        addCityTile(8, 3);
-        addCityTile(12, 4);
-        addCityTile(13, 4);
-    }
-
-    private void addCityTile(int tx, int ty) {
-        BufferedImage tile = getSheetTile(tx, ty);
-        if (tile != null) {
-            cityTiles.add(tile);
-        }
-    }
-
-    private BufferedImage pickCityTile(int x, int y) {
-        if (cityTiles.isEmpty()) return null;
-        int index = Math.floorMod(x * 31 + y * 17, cityTiles.size());
-        return cityTiles.get(index);
-    }
-
-    private BufferedImage getSheetTile(int tx, int ty) {
-        if (cpSheet == null) return null;
-        int px = tx * CP_TILE_SIZE;
-        int py = ty * CP_TILE_SIZE;
-        if (px < 0 || py < 0 || px + CP_TILE_SIZE > cpSheet.getWidth()
-                || py + CP_TILE_SIZE > cpSheet.getHeight()) {
-            return null;
-        }
-        return cpSheet.getSubimage(px, py, CP_TILE_SIZE, CP_TILE_SIZE);
-    }
-
     private void loadCarSprites() {
         carsAtlasImage = loadSprite(CARS_IMAGE_PATH);
         if (carsAtlasImage == null) return;
@@ -771,51 +725,64 @@ public class MapPanel extends JPanel {
         anyVehicleSprites.addAll(busSprites);
     }
 
-    private BufferedImage loadSprite(String relativePath) {
-        try {
-            return ImageIO.read(Path.of(relativePath).toFile());
+    private BufferedImage loadSprite(String resourcePath) {
+        try (InputStream stream = MapPanel.class.getResourceAsStream(resourcePath)) {
+            if (stream == null) {
+                GameLog.log("Missing sprite resource: " + resourcePath);
+                return null;
+            }
+            return ImageIO.read(stream);
         } catch (IOException e) {
-            System.err.println("Failed to load sprite: " + relativePath + " (" + e.getMessage() + ")");
+            GameLog.log("Failed to load sprite: " + resourcePath + " (" + e.getMessage() + ")");
             return null;
         }
     }
 
-    private Map<String, SpriteRect> loadAtlas(String relativePath) {
+    private Map<String, SpriteRect> loadAtlas(String resourcePath) {
         Map<String, SpriteRect> entries = new HashMap<>();
-        List<String> lines;
-        try {
-            lines = Files.readAllLines(Path.of(relativePath));
-        } catch (IOException e) {
-            System.err.println("Failed to load atlas: " + relativePath + " (" + e.getMessage() + ")");
-            return entries;
-        }
+        try (InputStream stream = MapPanel.class.getResourceAsStream(resourcePath)) {
+            if (stream == null) {
+                GameLog.log("Missing atlas resource: " + resourcePath);
+                return entries;
+            }
 
-        String currentName = null;
-        int x = 0, y = 0, w = 0, h = 0;
-        for (String raw : lines) {
-            String line = raw.trim();
-            if (line.isEmpty()) continue;
-            if (!raw.startsWith(" ") && !line.contains(":")) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String currentName = null;
+                int x = 0, y = 0, w = 0, h = 0;
+                String raw;
+                while ((raw = reader.readLine()) != null) {
+                    String line = raw.trim();
+                    if (line.isEmpty()) {
+                        continue;
+                    }
+                    if (!raw.startsWith(" ") && !line.contains(":")) {
+                        if (currentName != null && w > 0 && h > 0) {
+                            entries.put(currentName, new SpriteRect(x, y, w, h));
+                        }
+                        currentName = line;
+                        x = 0;
+                        y = 0;
+                        w = 0;
+                        h = 0;
+                        continue;
+                    }
+                    if (line.startsWith("xy:")) {
+                        int[] pair = parsePair(line.substring(3));
+                        x = pair[0];
+                        y = pair[1];
+                    } else if (line.startsWith("size:")) {
+                        int[] pair = parsePair(line.substring(5));
+                        w = pair[0];
+                        h = pair[1];
+                    }
+                }
+
                 if (currentName != null && w > 0 && h > 0) {
                     entries.put(currentName, new SpriteRect(x, y, w, h));
                 }
-                currentName = line;
-                x = 0; y = 0; w = 0; h = 0;
-                continue;
             }
-            if (line.startsWith("xy:")) {
-                int[] pair = parsePair(line.substring(3));
-                x = pair[0];
-                y = pair[1];
-            } else if (line.startsWith("size:")) {
-                int[] pair = parsePair(line.substring(5));
-                w = pair[0];
-                h = pair[1];
-            }
-        }
-
-        if (currentName != null && w > 0 && h > 0) {
-            entries.put(currentName, new SpriteRect(x, y, w, h));
+        } catch (IOException e) {
+            GameLog.log("Failed to load atlas: " + resourcePath + " (" + e.getMessage() + ")");
         }
 
         return entries;
