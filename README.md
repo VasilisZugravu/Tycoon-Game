@@ -15,6 +15,12 @@ Miata is an exciting Transport Tycoon game inspired by OpenTTD. Buy vehicles, cr
 ## Further Reading
 You can find more info about the design choices and the technical specs in the project's [wiki](https://szofttech.inf.elte.hu/software-technology-2026/group-12/miata/-/wikis/home).
 
+## License
+Miata is licensed under the GNU General Public License v2.0 (GPLv2). See [LICENSE](LICENSE).
+
+This project includes OpenGFX sprite assets from the OpenTTD project, licensed under GPLv2.
+OpenGFX source: https://github.com/OpenTTD/OpenGFX
+
 
 
 ## CI Pipeline

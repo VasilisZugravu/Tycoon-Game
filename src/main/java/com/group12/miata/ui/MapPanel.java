@@ -26,6 +26,7 @@ import java.awt.image.BufferedImage;
 import java.awt.geom.AffineTransform;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -123,6 +124,10 @@ public class MapPanel extends JPanel {
     private static final String RESOURCE_ROOT = "/com/group12/miata/Sprites";
     private static final String CARS_ATLAS_PATH = RESOURCE_ROOT + "/cars/cars.atlas";
     private static final String CARS_IMAGE_PATH = RESOURCE_ROOT + "/cars/cars.png";
+    private static final String OPENGFX_ROOT = RESOURCE_ROOT + "/opengfx";
+    private static final String OPENGFX_HOUSES_ROOT = OPENGFX_ROOT + "/houses";
+    private static final String OPENGFX_TREES_ROOT = OPENGFX_ROOT + "/trees";
+    private static final int MAGIC_BLUE = 0x0000FF;
 
     private BufferedImage carsAtlasImage;
     private BufferedImage miataSprite;
@@ -130,6 +135,8 @@ public class MapPanel extends JPanel {
     private final List<BufferedImage> truckSprites = new ArrayList<>();
     private final List<BufferedImage> busSprites = new ArrayList<>();
     private final List<BufferedImage> anyVehicleSprites = new ArrayList<>();
+    private final List<SpriteFrame> citySprites = new ArrayList<>();
+    private final List<SpriteFrame> forestSprites = new ArrayList<>();
 
     public MapPanel(GameMap map, GameEngine engine, FleetManager fleetManager) {
         this.map = map;
@@ -138,6 +145,7 @@ public class MapPanel extends JPanel {
         setBackground(BG_TOP);
         updateProjection();
         loadCarSprites();
+        loadOpenGfxSprites();
         repaintTimer = new Timer(FRAME_MS, e -> repaint());
         repaintTimer.setCoalesce(true);
         repaintTimer.start();
@@ -246,16 +254,22 @@ public class MapPanel extends JPanel {
                 if (x < 0 || x >= map.getWidth() || y < 0 || y >= map.getHeight()) {
                     hoverX = -1;
                     hoverY = -1;
+                    selX = -1;
+                    selY = -1;
                     return;
                 }
                 hoverX = x;
                 hoverY = y;
+                selX = x;
+                selY = y;
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
                 hoverX = -1;
                 hoverY = -1;
+                selX = -1;
+                selY = -1;
             }
 
             @Override
@@ -559,12 +573,22 @@ public class MapPanel extends JPanel {
             if (tile.isCityDriveable()) {
                 drawCityRoadTile(g, x, y, center.x, topY);
             } else {
-                drawCityBlock(g, x, y, center.x, topY);
+                SpriteFrame sprite = pickTileSprite(citySprites, x, y);
+                if (sprite != null) {
+                    drawTileSprite(g, sprite, center.x, topY, 0);
+                } else {
+                    drawCityBlock(g, x, y, center.x, topY);
+                }
             }
         } else if (t == TileType.INDUSTRY) {
             drawIndustryMarker(g, center.x, topY);
         } else if (t == TileType.FOREST) {
-            drawForestDecor(g, center.x, topY);
+            SpriteFrame sprite = pickTileSprite(forestSprites, x, y);
+            if (sprite != null) {
+                drawTileSprite(g, sprite, center.x, topY, 0);
+            } else {
+                drawForestDecor(g, center.x, topY);
+            }
         }
 
         g.setColor(GRID);
@@ -724,6 +748,249 @@ public class MapPanel extends JPanel {
         anyVehicleSprites.addAll(truckSprites);
         anyVehicleSprites.addAll(busSprites);
     }
+
+    private void loadOpenGfxSprites() {
+        citySprites.clear();
+        addCitySprite(OPENGFX_HOUSES_ROOT + "/base-1497.png");
+        addCitySprite(OPENGFX_HOUSES_ROOT + "/base-1498.png");
+        addCitySprite(OPENGFX_HOUSES_ROOT + "/base-1500.png");
+
+        forestSprites.clear();
+        addForestSpritesFromSheet(OPENGFX_TREES_ROOT + "/tree_wide_01_leaf.png");
+        addForestSpritesFromSheet(OPENGFX_TREES_ROOT + "/tree_wide_03_conifer.png");
+        addForestSpritesFromSheet(OPENGFX_TREES_ROOT + "/tree_wide_07_leaf.png");
+    }
+
+    private void addCitySprite(String resourcePath) {
+        BufferedImage sprite = loadAndCropSprite(resourcePath);
+        sprite = normalizeSprite(sprite, isoTileWidth * 2, isoTileHeight * 5);
+        SpriteFrame frame = buildSpriteFrame(sprite);
+        if (frame != null) {
+            citySprites.add(frame);
+        }
+    }
+
+    private void addForestSpritesFromSheet(String resourcePath) {
+        BufferedImage sheet = loadSprite(resourcePath);
+        if (sheet == null) {
+            return;
+        }
+        List<BufferedImage> sprites = splitSpriteSheet(sheet);
+        for (BufferedImage sprite : sprites) {
+            BufferedImage normalized = normalizeSprite(sprite, isoTileWidth * 2, isoTileHeight * 4);
+            SpriteFrame frame = buildSpriteFrame(normalized);
+            if (frame != null) {
+                forestSprites.add(frame);
+            }
+        }
+    }
+
+    private SpriteFrame buildSpriteFrame(BufferedImage sprite) {
+        if (sprite == null) {
+            return null;
+        }
+        int[] anchor = findAnchor(sprite);
+        int anchorX = anchor == null ? sprite.getWidth() / 2 : anchor[0];
+        int anchorY = anchor == null ? sprite.getHeight() - 1 : anchor[1];
+        return new SpriteFrame(sprite, anchorX, anchorY);
+    }
+
+    private int[] findAnchor(BufferedImage sprite) {
+        int w = sprite.getWidth();
+        int h = sprite.getHeight();
+
+        for (int y = h - 1; y >= 0; y--) {
+            int minX = w;
+            int maxX = -1;
+            for (int x = 0; x < w; x++) {
+                int alpha = (sprite.getRGB(x, y) >>> 24) & 0xFF;
+                if (alpha == 0) {
+                    continue;
+                }
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x);
+            }
+            if (maxX >= minX) {
+                int anchorX = (minX + maxX) / 2;
+                return new int[] { anchorX, y };
+            }
+        }
+
+        return null;
+    }
+
+    private BufferedImage loadAndCropSprite(String resourcePath) {
+        BufferedImage raw = loadSprite(resourcePath);
+        if (raw == null) {
+            return null;
+        }
+        int[] bounds = findOpaqueBounds(raw);
+        if (bounds == null) {
+            return null;
+        }
+        return extractSprite(raw, bounds[0], bounds[1], bounds[2], bounds[3]);
+    }
+
+    private List<BufferedImage> splitSpriteSheet(BufferedImage sheet) {
+        int w = sheet.getWidth();
+        int h = sheet.getHeight();
+        boolean[] visited = new boolean[w * h];
+        List<BufferedImage> sprites = new ArrayList<>();
+
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int idx = y * w + x;
+                if (visited[idx] || isBackgroundPixel(sheet.getRGB(x, y))) {
+                    continue;
+                }
+
+                int minX = x;
+                int maxX = x;
+                int minY = y;
+                int maxY = y;
+                ArrayDeque<int[]> queue = new ArrayDeque<>();
+                queue.add(new int[] { x, y });
+                visited[idx] = true;
+
+                while (!queue.isEmpty()) {
+                    int[] pos = queue.removeFirst();
+                    int px = pos[0];
+                    int py = pos[1];
+                    minX = Math.min(minX, px);
+                    maxX = Math.max(maxX, px);
+                    minY = Math.min(minY, py);
+                    maxY = Math.max(maxY, py);
+
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dx = -1; dx <= 1; dx++) {
+                            if (dx == 0 && dy == 0) {
+                                continue;
+                            }
+                            int nx = px + dx;
+                            int ny = py + dy;
+                            if (nx < 0 || ny < 0 || nx >= w || ny >= h) {
+                                continue;
+                            }
+                            int nidx = ny * w + nx;
+                            if (visited[nidx] || isBackgroundPixel(sheet.getRGB(nx, ny))) {
+                                continue;
+                            }
+                            visited[nidx] = true;
+                            queue.add(new int[] { nx, ny });
+                        }
+                    }
+                }
+
+                int spriteW = maxX - minX + 1;
+                int spriteH = maxY - minY + 1;
+                if (spriteW < 3 || spriteH < 3) {
+                    continue;
+                }
+                sprites.add(extractSprite(sheet, minX, minY, maxX, maxY));
+            }
+        }
+
+        return sprites;
+    }
+
+    private int[] findOpaqueBounds(BufferedImage image) {
+        int w = image.getWidth();
+        int h = image.getHeight();
+        int minX = w;
+        int minY = h;
+        int maxX = -1;
+        int maxY = -1;
+
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (isBackgroundPixel(image.getRGB(x, y))) {
+                    continue;
+                }
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+
+        if (maxX < minX || maxY < minY) {
+            return null;
+        }
+        return new int[] { minX, minY, maxX, maxY };
+    }
+
+    private BufferedImage extractSprite(BufferedImage sheet, int minX, int minY, int maxX, int maxY) {
+        int w = maxX - minX + 1;
+        int h = maxY - minY + 1;
+        BufferedImage sprite = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int rgb = sheet.getRGB(minX + x, minY + y);
+                if (isBackgroundPixel(rgb)) {
+                    sprite.setRGB(x, y, 0x00000000);
+                } else {
+                    sprite.setRGB(x, y, 0xFF000000 | (rgb & 0x00FFFFFF));
+                }
+            }
+        }
+
+        return sprite;
+    }
+
+    private boolean isBackgroundPixel(int argb) {
+        int rgb = argb & 0x00FFFFFF;
+        if (rgb == MAGIC_BLUE) {
+            return true;
+        }
+
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+
+        // OpenGFX sheets sometimes use bright separator colors near the sprites.
+        if (b > 235 && r < 25 && g < 25) {
+            return true;
+        }
+        return r > 245 && g > 245 && b > 245;
+    }
+
+    private BufferedImage normalizeSprite(BufferedImage sprite, int maxW, int maxH) {
+        if (sprite == null) {
+            return null;
+        }
+
+        int w = sprite.getWidth();
+        int h = sprite.getHeight();
+        if (w <= maxW && h <= maxH) {
+            return sprite;
+        }
+
+        double scale = Math.min((double) maxW / w, (double) maxH / h);
+        int newW = Math.max(1, (int) Math.round(w * scale));
+        int newH = Math.max(1, (int) Math.round(h * scale));
+        BufferedImage scaled = new BufferedImage(newW, newH, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = scaled.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        g.drawImage(sprite, 0, 0, newW, newH, null);
+        g.dispose();
+        return scaled;
+    }
+
+    private SpriteFrame pickTileSprite(List<SpriteFrame> sprites, int x, int y) {
+        if (sprites == null || sprites.isEmpty()) return null;
+        int index = Math.floorMod(x * 31 + y * 17, sprites.size());
+        return sprites.get(index);
+    }
+
+    private void drawTileSprite(Graphics2D g, SpriteFrame sprite, int cx, int topY, int yOffset) {
+        if (sprite == null) return;
+        BufferedImage image = sprite.image();
+        int drawX = cx - sprite.anchorX();
+        int drawY = topY + isoHalfH - sprite.anchorY() + yOffset;
+        g.drawImage(image, drawX, drawY, null);
+    }
+
 
     private BufferedImage loadSprite(String resourcePath) {
         try (InputStream stream = MapPanel.class.getResourceAsStream(resourcePath)) {
@@ -991,6 +1258,9 @@ public class MapPanel extends JPanel {
             this.w = w;
             this.h = h;
         }
+    }
+
+    private record SpriteFrame(BufferedImage image, int anchorX, int anchorY) {
     }
 
     private static final class TileBounds {
