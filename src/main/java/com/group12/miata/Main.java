@@ -1,5 +1,6 @@
 package com.group12.miata;
 
+
 import java.nio.file.Path;
 import javax.swing.SwingUtilities;
 import com.group12.miata.map.GameMap;
@@ -9,6 +10,7 @@ import com.group12.miata.logic.economy.EconManager;
 import com.group12.miata.persistence.SaveService;
 import com.group12.miata.ui.MainWindow;
 import com.group12.miata.ui.StartWindow;
+import com.group12.miata.util.GameLog;
 
 public class Main {
     public static void main(String[] args) {
@@ -24,6 +26,7 @@ public class Main {
     }
 
     private static void launchGame(Path loadPath) throws Exception {
+        GameLog.log("Main: launching new game" + (loadPath == null ? "" : " from save " + loadPath));
         GameMap map = new GameMap();
         GameEngine engine = new GameEngine(map);
         EconManager economy = new EconManager(40000);
@@ -33,12 +36,17 @@ public class Main {
         engine.setTrafficLightManager(trafficLightManager);
 
         if (loadPath != null) {
-            SaveService.load(loadPath, engine, map, economy, trafficLightManager);
+            try {
+                SaveService.load(loadPath, engine, map, economy, trafficLightManager);
+            } catch (Exception e) {
+                System.err.println("Failed to load save: " + e.getMessage());
+            }
         }
 
         Thread engineThread = new Thread(engine, "game-engine");
         engineThread.start();
 
+        GameLog.log("Main: showing main window");
         MainWindow window = new MainWindow(engine, map, economy);
         window.showWindow();
     }
