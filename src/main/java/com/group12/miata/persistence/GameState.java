@@ -11,6 +11,7 @@ import com.group12.miata.map.TileType;
 
 import java.util.List;
 import java.util.Map;
+import com.group12.miata.persistence.CityPlacement;
 
 public record GameState(
         int version,
@@ -25,7 +26,8 @@ public record GameState(
         List<TrafficLightState> trafficLights,
         List<GarageState> garages,
         List<VehicleSnapshot> vehicles,
-        List<IndustryState> industries
+        List<IndustryState> industries,
+        List<CityPlacement> cityPlacements
 ) {
     public record MapState(int width, int height, List<TileState> tiles) { }
 

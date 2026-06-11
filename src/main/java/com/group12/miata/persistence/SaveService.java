@@ -43,23 +43,28 @@ public final class SaveService {
     private SaveService() { }
 
     public static void save(Path path, GameEngine engine, GameMap map, EconManager economy, TrafficLightManager trafficLightManager) throws IOException {
-        GameState state = capture(engine, map, economy, trafficLightManager);
+        save(path, engine, map, economy, trafficLightManager, List.of());
+    }
+
+    public static void save(Path path, GameEngine engine, GameMap map, EconManager economy, TrafficLightManager trafficLightManager, List<CityPlacement> cityPlacements) throws IOException {
+        GameState state = capture(engine, map, economy, trafficLightManager, cityPlacements);
         if (path.getParent() != null) {
             Files.createDirectories(path.getParent());
         }
         Files.writeString(path, GSON.toJson(state));
     }
 
-    public static void load(Path path, GameEngine engine, GameMap map, EconManager economy, TrafficLightManager trafficLightManager) throws IOException {
+    public static java.util.List<CityPlacement> load(Path path, GameEngine engine, GameMap map, EconManager economy, TrafficLightManager trafficLightManager) throws IOException {
         String json = Files.readString(path);
         GameState state = GSON.fromJson(json, GameState.class);
         if (state == null) {
             throw new IllegalStateException("Save file is empty or invalid.");
         }
         apply(state, engine, map, economy, trafficLightManager);
+        return state.cityPlacements() == null ? List.of() : state.cityPlacements();
     }
 
-    private static GameState capture(GameEngine engine, GameMap map, EconManager economy, TrafficLightManager trafficLightManager) {
+    private static GameState capture(GameEngine engine, GameMap map, EconManager economy, TrafficLightManager trafficLightManager, List<CityPlacement> cityPlacements) {
         List<GameState.TileState> tiles = new ArrayList<>();
         for (int x = 0; x < map.getWidth(); x++) {
             for (int y = 0; y < map.getHeight(); y++) {
@@ -135,6 +140,7 @@ public final class SaveService {
                 garages,
                 vehicles,
                 industries
+            , cityPlacements
         );
     }
 

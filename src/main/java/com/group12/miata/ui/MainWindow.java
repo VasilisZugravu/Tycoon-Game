@@ -35,6 +35,7 @@ import com.group12.miata.map.BuildResult;
 import com.group12.miata.map.GameMap;
 import com.group12.miata.map.TileType;
 import com.group12.miata.persistence.SaveService;
+import com.google.gson.Gson;
 import com.group12.miata.util.GameLog;
 import java.nio.file.Path;
 
@@ -66,7 +67,14 @@ public class MainWindow extends JFrame {
     private Path lastSaveDir = Path.of("saves");
 
     private JButton roadBtn, busStopBtn, freightBtn, routeBtn, inspectBtn, tlBtn, garageBtn;
+    private JButton citySpriteBtn;
+    private JButton eraseCitySpriteBtn;
+    private JToggleButton forcePlaceBtn;
     private MapPanel.ClickMode currentMode = MapPanel.ClickMode.BUILD_ROAD;
+    // Modeless chooser dialog and current preview choice
+    private JDialog citySpriteDialog = null;
+    private String currentPreviewSprite = null;
+    private int currentPreviewRotation = 0;
 
     private static final Color BG     = new Color(24, 27, 32);
     private static final Color PANEL  = new Color(34, 39, 46);
@@ -173,12 +181,26 @@ public class MainWindow extends JFrame {
 
         tb.add(toolLabel("BUILD")); tb.add(Box.createVerticalStrut(6));
         roadBtn    = tBtn("Road $" + ROAD_COST);
+        citySpriteBtn = tBtn("City Sprt");
+        eraseCitySpriteBtn = tBtn("Erase Sprt");
         tlBtn      = tBtn("T-Light");
         garageBtn  = tBtn("Garage");
         roadBtn.addActionListener(e -> setMode(MapPanel.ClickMode.BUILD_ROAD));
+        citySpriteBtn.addActionListener(e -> setMode(MapPanel.ClickMode.PLACE_CITY_SPRITE));
+        eraseCitySpriteBtn.addActionListener(e -> setMode(MapPanel.ClickMode.ERASE_CITY_SPRITE));
         tlBtn.addActionListener(e -> setMode(MapPanel.ClickMode.PLACE_TRAFFIC_LIGHT));
         garageBtn.addActionListener(e -> setMode(MapPanel.ClickMode.PLACE_GARAGE));
         tb.add(roadBtn); tb.add(Box.createVerticalStrut(4));
+        tb.add(citySpriteBtn); tb.add(Box.createVerticalStrut(4));
+        tb.add(eraseCitySpriteBtn); tb.add(Box.createVerticalStrut(4));
+        forcePlaceBtn = new JToggleButton("Force Place");
+        forcePlaceBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        forcePlaceBtn.addActionListener(e -> {
+            boolean on = forcePlaceBtn.isSelected();
+            if (mapPanel != null) mapPanel.setForcePlaceMode(on);
+            statusLabel.setText(on ? "Force place ON — validation bypassed." : "Force place OFF — normal validation.");
+        });
+        tb.add(forcePlaceBtn); tb.add(Box.createVerticalStrut(8));
         tb.add(tlBtn); tb.add(Box.createVerticalStrut(4));
         tb.add(garageBtn); tb.add(Box.createVerticalStrut(12));
 
@@ -400,6 +422,7 @@ public class MainWindow extends JFrame {
                 BuildResult r = engine.tryBuildRoad(x, y);
                 if (r == BuildResult.SUCCESS) {
                     status("Road built at (" + x + "," + y + "). -$" + ROAD_COST);
+                    mapPanel.invalidateMapCache();
                 } else if (r == BuildResult.ERROR_FOREST_REQUIRES_EXTRA_PAYMENT) {
                     int extra = engine.getForestRoadExtraCost();
                     int choice = JOptionPane.showConfirmDialog(this,
@@ -407,7 +430,12 @@ public class MainWindow extends JFrame {
                             "Forest Road", JOptionPane.YES_NO_OPTION);
                     if (choice == JOptionPane.YES_OPTION) {
                         BuildResult r2 = engine.respondToForestRoadPayment(true);
-                        status(r2 == BuildResult.SUCCESS ? "Forest road built! -$" + (ROAD_COST + extra) : "Failed: " + r2);
+                        if (r2 == BuildResult.SUCCESS) {
+                            status("Forest road built! -$" + (ROAD_COST + extra));
+                            mapPanel.invalidateMapCache();
+                        } else {
+                            status("Failed: " + r2);
+                        }
                     } else {
                         engine.respondToForestRoadPayment(false);
                         economy.addBalance(ROAD_COST); // refund
@@ -495,6 +523,26 @@ public class MainWindow extends JFrame {
                 tileInfoLabel.setText(info.toString());
                 status("Inspecting (" + x + "," + y + ")");
             }
+            case PLACE_CITY_SPRITE -> {
+                // If a preview selection exists, place it immediately; otherwise open chooser
+                if (currentPreviewSprite == null) {
+                    openCitySpriteChooser();
+                    status("Select a sprite from the picker to place.");
+                    break;
+                }
+                boolean ok = mapPanel.placeManualCitySprite(x, y, currentPreviewSprite, currentPreviewRotation);
+                if (ok) {
+                    status("Placed city sprite '" + currentPreviewSprite + "' rotated " + currentPreviewRotation + "° at (" + x + "," + y + ").");
+                } else {
+                    String reason = mapPanel.getLastPlaceFailureReason();
+                    if (reason == null) reason = "Unknown reason";
+                    status("Failed to place '" + currentPreviewSprite + "' at (" + x + "," + y + "): " + reason);
+                }
+            }
+            case ERASE_CITY_SPRITE -> {
+                mapPanel.removeManualCitySprite(x, y);
+                status("Erased city sprite at (" + x + "," + y + ").");
+            }
         }
         refresh();
     }
@@ -570,12 +618,12 @@ public class MainWindow extends JFrame {
 
     private void setMode(MapPanel.ClickMode mode) {
         currentMode = mode; mapPanel.setClickMode(mode);
-        JButton[] all = {roadBtn, busStopBtn, freightBtn, routeBtn, inspectBtn, tlBtn, garageBtn};
+        JButton[] all = {roadBtn, citySpriteBtn, eraseCitySpriteBtn, busStopBtn, freightBtn, routeBtn, inspectBtn, tlBtn, garageBtn};
         for (JButton b : all) { b.setBackground(new Color(67,76,89)); b.setForeground(TEXT); }
         JButton active = switch (mode) {
             case BUILD_ROAD -> roadBtn; case PLACE_BUS_STOP -> busStopBtn; case PLACE_FREIGHT_STOP -> freightBtn;
             case ADD_ROUTE_POINT -> routeBtn; case INSPECT -> inspectBtn;
-            case PLACE_TRAFFIC_LIGHT -> tlBtn; case PLACE_GARAGE -> garageBtn;
+            case PLACE_TRAFFIC_LIGHT -> tlBtn; case PLACE_GARAGE -> garageBtn; case PLACE_CITY_SPRITE -> citySpriteBtn; case ERASE_CITY_SPRITE -> eraseCitySpriteBtn;
         };
         active.setBackground(GREEN); active.setForeground(new Color(20,20,20));
         status(switch (mode) {
@@ -586,7 +634,16 @@ public class MainWindow extends JFrame {
             case INSPECT -> "Inspect — click any tile for details.";
             case PLACE_TRAFFIC_LIGHT -> "Traffic Light — click a crossroad ($" + TRAFFIC_LIGHT_COST + ").";
             case PLACE_GARAGE -> "Garage — click a tile adjacent to road ($" + GARAGE_COST + ").";
+            case PLACE_CITY_SPRITE -> "City Sprite — click a city tile to place a sprite.";
+            case ERASE_CITY_SPRITE -> "Erase City Sprite — click a city tile to remove placed sprite.";
         });
+        // open or close sprite chooser when entering/exiting city sprite mode
+        if (mode == MapPanel.ClickMode.PLACE_CITY_SPRITE) {
+            openCitySpriteChooser();
+        } else {
+            if (citySpriteDialog != null) { citySpriteDialog.dispose(); citySpriteDialog = null; }
+            currentPreviewSprite = null; currentPreviewRotation = 0; mapPanel.clearPreviewSprite();
+        }
     }
 
     // ── Refresh ───────────────────────────────────────────────────────────────
@@ -602,6 +659,60 @@ public class MainWindow extends JFrame {
                 + "</b><br>Bus: <b>" + bs + "</b> Freight: <b>" + fs + "</b> Route pts: <b>" + pendingRoute.size() + "</b></html>");
 
         refreshVehicleCombo();
+    }
+
+    private void openCitySpriteChooser() {
+        if (citySpriteDialog != null && citySpriteDialog.isShowing()) return;
+        java.util.List<String> names = mapPanel.getCitySpriteNames();
+        if (names.isEmpty()) { status("No city sprites loaded."); return; }
+        citySpriteDialog = new JDialog(this, "City Sprite Picker", false);
+        JPanel p = new JPanel(new BorderLayout(8,8));
+        JPanel controls = new JPanel(new GridLayout(0, 2, 8, 8));
+        JComboBox<String> combo = new JComboBox<>(names.toArray(new String[0]));
+        combo.setSelectedIndex(0);
+        JComboBox<Integer> rotation = new JComboBox<>(new Integer[] { 0, 90, 180, 270 });
+        rotation.setSelectedItem(0);
+        JLabel preview = new JLabel(); preview.setPreferredSize(new Dimension(220,220));
+        JLabel footprintInfo = new JLabel();
+        controls.add(new JLabel("Sprite"));
+        controls.add(combo);
+        controls.add(new JLabel("Rotation"));
+        controls.add(rotation);
+        controls.add(new JLabel("Footprint"));
+        controls.add(footprintInfo);
+        p.add(controls, BorderLayout.NORTH);
+        p.add(preview, BorderLayout.CENTER);
+
+        Runnable refreshPreview = () -> {
+            String sel = (String) combo.getSelectedItem();
+            int rot = (Integer) rotation.getSelectedItem();
+            java.awt.image.BufferedImage bi = mapPanel.getCitySpriteImageByName(sel, rot);
+            preview.setIcon(bi == null ? null : new ImageIcon(bi));
+            if (sel != null) {
+                footprintInfo.setText(mapPanel.getCitySpriteFootprint(sel) + " x " + mapPanel.getCitySpriteFootprint(sel));
+            } else {
+                footprintInfo.setText("-");
+            }
+            // set preview on MapPanel and remember selection
+            currentPreviewSprite = sel;
+            currentPreviewRotation = rot;
+            mapPanel.setPreviewSprite(sel, rot);
+        };
+        combo.addActionListener(ev -> refreshPreview.run());
+        rotation.addActionListener(ev -> refreshPreview.run());
+        refreshPreview.run();
+
+        JButton close = new JButton("Close");
+        close.addActionListener(e -> { citySpriteDialog.dispose(); citySpriteDialog = null; currentPreviewSprite = null; currentPreviewRotation = 0; mapPanel.clearPreviewSprite(); setMode(MapPanel.ClickMode.BUILD_ROAD); });
+        JButton clear = new JButton("Clear Preview");
+        clear.addActionListener(e -> { currentPreviewSprite = null; currentPreviewRotation = 0; mapPanel.clearPreviewSprite(); });
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT)); bottom.add(clear); bottom.add(close);
+        p.add(bottom, BorderLayout.SOUTH);
+
+        citySpriteDialog.setContentPane(p);
+        citySpriteDialog.pack();
+        citySpriteDialog.setLocationRelativeTo(this);
+        citySpriteDialog.setVisible(true);
     }
 
     private void refreshVehicleCombo() {
@@ -771,7 +882,9 @@ public class MainWindow extends JFrame {
         Path path = promptSavePath();
         if (path == null) { status("Save cancelled."); return; }
         try {
-            SaveService.save(path, engine, map, econManager, trafficLightManager);
+            // save main state and include manual city placements
+            java.util.List<com.group12.miata.persistence.CityPlacement> placements = mapPanel.getManualCityPlacementsTyped();
+            SaveService.save(path, engine, map, econManager, trafficLightManager, placements);
             status("Game saved to " + path.toAbsolutePath());
         } catch (Exception e) { status("Save failed: " + e.getMessage()); }
     }
@@ -781,7 +894,17 @@ public class MainWindow extends JFrame {
         Path path = promptLoadPath();
         if (path == null) { status("Load cancelled."); return; }
         try {
-            SaveService.load(path, engine, map, econManager, trafficLightManager);
+            java.util.List<com.group12.miata.persistence.CityPlacement> placements = SaveService.load(path, engine, map, econManager, trafficLightManager);
+            if (placements != null && !placements.isEmpty()) {
+                java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+                for (com.group12.miata.persistence.CityPlacement cp : placements) {
+                    java.util.Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("x", cp.x()); m.put("y", cp.y()); m.put("sprite", cp.sprite());
+                    m.put("rotation", cp.rotation()); m.put("footprint", cp.footprint());
+                    list.add(m);
+                }
+                mapPanel.loadManualCityPlacements(list);
+            }
             status("Game loaded from " + path.toAbsolutePath());
             refresh();
         } catch (Exception e) { status("Load failed: " + e.getMessage()); }

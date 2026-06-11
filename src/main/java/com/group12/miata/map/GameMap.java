@@ -21,7 +21,7 @@ public class GameMap implements TileTypeQueryService {
     }
 
     private void initializeMap() {
-        final int citySize = 3;
+        final int citySize = 5;
         final int industrySize = 2;
 
         int c1x = 9, c1y = 11;
