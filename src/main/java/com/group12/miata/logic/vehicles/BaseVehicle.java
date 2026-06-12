@@ -2,6 +2,7 @@ package com.group12.miata.logic.vehicles;
 
 import com.group12.miata.engine.Tickable;
 import com.group12.miata.engine.TickContext;
+import com.group12.miata.logic.economy.Econ;
 import com.group12.miata.logic.garage.FleetManager;
 import com.group12.miata.logic.transport.Stop;
 import com.group12.miata.logic.transport.StopManager;
@@ -38,6 +39,7 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
     private long lastRun = -1; // Start from -1 so it definitely runs the first time
     private static int idCounter = 1;
     private int ticksRemaining = 0;
+    private static final int RUNNING_COST_INTERVAL = 10; // ticks between upkeep charges
 
     // Flags - will be needed later
     private boolean idleRequested = false;
@@ -234,6 +236,7 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
         this.age++;
         this.lastRun = currentTick;
+        chargeRunningCost();
 
         if (state == VehicleState.AT_STOP && ticksRemaining > 0) {
             ticksRemaining--;
@@ -322,6 +325,21 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
         actuallyMove(nextLane);
         return true;
+    }
+
+    /** Periodic upkeep cost while the vehicle is in service (driving, waiting, at a stop, etc.). */
+    private void chargeRunningCost() {
+        if (age % RUNNING_COST_INTERVAL != 0) {
+            return;
+        }
+        int cost = specs.runningCost();
+        if (cost <= 0) {
+            return;
+        }
+        Econ economy = fleetManager.getEconomy();
+        if (economy != null) {
+            economy.mandatoryCharge(cost);
+        }
     }
 
     private void actuallyMove(Lane nextLane) {
@@ -520,6 +538,9 @@ public abstract class BaseVehicle implements Vehicle, Tickable {
 
     @Override
     public int getInitPrice() { return specs.price(); }
+
+    @Override
+    public int getRunningCost() { return specs.runningCost(); }
 
     @Override
     public int getCapacity() { return capacity; }

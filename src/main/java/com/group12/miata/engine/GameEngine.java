@@ -13,6 +13,7 @@ import com.group12.miata.map.IndustryType;
 import com.group12.miata.map.Tile;
 import com.group12.miata.map.TileType;
 import com.group12.miata.map.TileTypeQueryService;
+import com.group12.miata.util.GameCalendar;
 import com.group12.miata.util.GameLog;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -336,6 +337,10 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
 
     private void tick() {
         tickCount++;
+
+        if (economy != null && tickCount % GameCalendar.ticksPerYear() == 0) {
+            economy.accrueLoanInterest();
+        }
 
         TickContext context = new TickContext(tickCount, currentSpeed);
         for (Tickable tickable : tickables) {

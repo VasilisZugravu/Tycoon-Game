@@ -45,13 +45,25 @@ public class CityClass implements City {
         return cityName;
     }
 
+    /**
+     * City pays-per-unit for delivered freight. Tuned so that:
+     *  - raw materials (COAL/IRON/WOOD) give a decent profit on a direct
+     *    industry-to-city route so the player can ramp up;
+     *  - refined goods (PAPER/STEEL) pay enough extra to make the supply chain
+     *    (LUMBER → PAPER MILL → CITY, IRON MINE → STEEL MILL → CITY) the better
+     *    long-term play instead of just selling raw materials.
+     *
+     *  Conversion ratios (industry inputs → 1 output):
+     *    PAPER : 3 WOOD  → 1 PAPER   → break-even = 3 × WOOD = 36, set 55 (~53% chain bonus)
+     *    STEEL : 4 IRON + 2 COAL → 1 STEEL → break-even = 4×25 + 2×18 = 136, set 200 (~47% chain bonus)
+     */
     private static Map<FreightType, Integer> defaultPrices() {
         Map<FreightType, Integer> prices = new HashMap<>();
-        prices.put(FreightType.COAL, 8);
-        prices.put(FreightType.IRON, 10);
-        prices.put(FreightType.WOOD, 7);
-        prices.put(FreightType.PAPER, 12);
-        prices.put(FreightType.STEEL, 15);
+        prices.put(FreightType.COAL, 18);
+        prices.put(FreightType.IRON, 25);
+        prices.put(FreightType.WOOD, 12);
+        prices.put(FreightType.PAPER, 55);
+        prices.put(FreightType.STEEL, 200);
         return prices;
     }
 }

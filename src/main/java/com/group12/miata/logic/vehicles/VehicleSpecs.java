@@ -8,6 +8,7 @@ public record VehicleSpecs(
         CargoType cargoType,
         int maxWear,
         int capacity,
-        int price
+        int price,
+        int runningCost
 ) {
 }

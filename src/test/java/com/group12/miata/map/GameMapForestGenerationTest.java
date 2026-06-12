@@ -31,9 +31,9 @@ class GameMapForestGenerationTest {
             }
         }
 
-        // 6 cities, each 3x3 = 54 tiles.
-        assertEquals(54, cityTiles);
-        // 8 industries, each 2x2 = 32 tiles.
+        // 6 cities, each 5x5 = 150 tiles.
+        assertEquals(150, cityTiles);
+        // 8 industries (4 main + 4 corner), each 2x2 = 32 tiles.
         assertEquals(32, industryTiles);
         assertTrue(roadTiles > 0, "Expected roads to be generated during map initialization.");
     }

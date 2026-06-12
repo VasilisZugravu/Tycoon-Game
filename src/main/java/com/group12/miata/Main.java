@@ -29,7 +29,7 @@ public class Main {
         GameLog.log("Main: launching new game" + (loadPath == null ? "" : " from save " + loadPath));
         GameMap map = new GameMap();
         GameEngine engine = new GameEngine(map);
-        EconManager economy = new EconManager(40000);
+        EconManager economy = new EconManager(75000);
         engine.setEconomy(economy);
 
         TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);

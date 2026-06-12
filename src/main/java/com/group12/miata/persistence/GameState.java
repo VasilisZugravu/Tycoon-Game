@@ -20,6 +20,7 @@ public record GameState(
         Integer pendingForestX,
         Integer pendingForestY,
         int economyBalance,
+        int loanBalance,
         MapState map,
         List<StopState> busStops,
         List<StopState> freightStops,

@@ -20,8 +20,12 @@ class LogicVehiclesTest {
         GameMap map = new GameMap();
         Pathfinder pathfinder = new Pathfinder(map);
 
-        Lane start = new Lane(12, 12, com.group12.miata.engine.Direction.EAST);
-        Lane end = new Lane(60, 12, com.group12.miata.engine.Direction.WEST);
+        // Cities 1 and 2 have their centers at y=13 (city anchor 11 + size/2 = 13)
+        // so the horizontal connecting road runs along y=13 between the two cities.
+        // Use coordinates outside both city footprints (city 1 ends at x=13, city 2
+        // starts at x=63) so every tile on the route is ROAD (not city-driveable).
+        Lane start = new Lane(15, 13, com.group12.miata.engine.Direction.EAST);
+        Lane end = new Lane(60, 13, com.group12.miata.engine.Direction.WEST);
 
         Queue<Lane> route = pathfinder.findPath(start, end);
 
@@ -30,7 +34,8 @@ class LogicVehiclesTest {
         assertTrue(last.x() == end.x() && last.y() == end.y());
 
         for (Lane lane : route) {
-            assertTrue(map.isRoad(lane.x(), lane.y()));
+            assertTrue(map.isRoad(lane.x(), lane.y()),
+                    "Route tile (" + lane.x() + "," + lane.y() + ") is not a road.");
         }
     }
 

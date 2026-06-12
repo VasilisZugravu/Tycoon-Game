@@ -29,10 +29,10 @@ public class BusStop extends StopClass {
         }
 
         if (type == VehicleType.CAR) {
-            econ.addBalance(boarded * 12); // Standard fare of 12 for a private car ride (road tax?)
+            econ.addBalance(boarded * 25); // premium private fare per rider
         }
         else if (type == VehicleType.BUS) {
-            econ.addBalance(boarded * 2); // 2 buck ticket per passenger
+            econ.addBalance(boarded * 6);  // cheap mass-transit ticket — adds up at capacity
         }
         return boarded - unboarded;
     }

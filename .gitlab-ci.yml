@@ -2,18 +2,27 @@ stages:
   - build
   - test
 
+# Shared defaults
 variables:
-  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
-  MAVEN_CLI_OPTS: "--batch-mode --errors --fail-at-end --show-version"
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=warn"
+  MAVEN_CLI_OPTS: "--batch-mode --errors --fail-at-end --show-version --no-transfer-progress"
 
-cache:
-  key: "$CI_PROJECT_ID"
-  paths:
-    - .m2/repository
-
-build_app:
-  stage: build
+default:
   image: maven:3.9.8-eclipse-temurin-21
+  # Cache the local Maven repo keyed on pom.xml so dependency downloads only
+  # re-run when pom.xml actually changes.
+  cache:
+    key:
+      files:
+        - pom.xml
+    paths:
+      - .m2/repository
+  # Allow newer commits on the same branch to cancel older still-running jobs.
+  interruptible: true
+
+# ── Build: compile + package, produce JAR artifact ──────────────────────────
+build:
+  stage: build
   script:
     - mvn $MAVEN_CLI_OPTS -DskipTests package
   artifacts:
@@ -25,33 +34,19 @@ build_app:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
 
-test_engine:
+# ── Test: run the whole JUnit suite via standard Maven (auto-discovers tests) ─
+# Replaces the previous two stages (test_engine + test_logic) that hardcoded
+# every test class name. Now: any new test added under src/test/java is picked
+# up automatically.
+test:
   stage: test
-  image: maven:3.9.8-eclipse-temurin-21
   script:
-    - mvn $MAVEN_CLI_OPTS -Dtest="com.group12.miata.engine.TrafficLightTest,com.group12.miata.engine.TrafficLightManagerTest,com.group12.miata.map.GameMapForestGenerationTest" test
+    - mvn $MAVEN_CLI_OPTS test
   artifacts:
     when: always
     reports:
       junit:
-        - target/surefire-reports/*.xml
-    paths:
-      - target/surefire-reports/
-    expire_in: 1 week
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH
-
-test_logic:
-  stage: test
-  image: maven:3.9.8-eclipse-temurin-21
-  script:
-    - mvn $MAVEN_CLI_OPTS -Dtest="com.group12.miata.logic.transport.LogicTransportStopsTest,com.group12.miata.logic.vehicles.LogicVehiclesTest,com.group12.miata.logic.garage.LogicGarageTest,com.group12.miata.logic.city.LogicCityTest,com.group12.miata.logic.economy.LogicEconomyTest,com.group12.miata.logic.industries.LogicIndustriesTest" test
-  artifacts:
-    when: always
-    reports:
-      junit:
-        - target/surefire-reports/*.xml
+        - target/surefire-reports/TEST-*.xml
     paths:
       - target/surefire-reports/
     expire_in: 1 week

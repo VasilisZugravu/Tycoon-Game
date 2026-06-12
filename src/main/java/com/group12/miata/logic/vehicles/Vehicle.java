@@ -29,6 +29,7 @@ public interface Vehicle {
     VehicleType getType();
     long getAge();
     int getInitPrice();
+    int getRunningCost();
 
     String getCarryingType();
     int getCarryingAmount();

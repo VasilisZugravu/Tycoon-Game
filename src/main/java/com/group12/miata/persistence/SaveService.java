@@ -133,6 +133,7 @@ public final class SaveService {
                 engine.getPendingForestX(),
                 engine.getPendingForestY(),
                 economy.getBalance(),
+                economy.getLoanBalance(),
                 new GameState.MapState(map.getWidth(), map.getHeight(), tiles),
                 busStops,
                 freightStops,
@@ -174,6 +175,7 @@ public final class SaveService {
         engine.setTickCount(state.tickCount());
         engine.setPendingForestPayment(state.pendingForestX(), state.pendingForestY());
         economy.setBalance(state.economyBalance());
+        economy.setLoanBalance(state.loanBalance());
 
         for (GameState.TileState tileState : tiles) {
             Tile tile = map.getTile(tileState.x(), tileState.y());

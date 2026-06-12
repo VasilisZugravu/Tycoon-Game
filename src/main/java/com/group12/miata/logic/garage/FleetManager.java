@@ -31,9 +31,22 @@ public class FleetManager implements Fleet{
         this.pathfinder = new Pathfinder(map);
     }
 
+    public Econ getEconomy() {
+        return economy;
+    }
+
     // Lists all available vehicles for purchase, for the UI (dealership
     public List<VehicleModels> listVehicleModels() {
         return List.of(VehicleModels.values());
+    }
+
+    // Sum of current resale value across the whole fleet, for net-worth tracking.
+    public int getFleetValue() {
+        int total = 0;
+        for (Vehicle vehicle : allVehicles.values()) {
+            total += calculateSellPrice(vehicle.getInitPrice(), vehicle.getAge());
+        }
+        return total;
     }
 
     public boolean buyVehicle(VehicleModels model) {
@@ -195,18 +208,42 @@ public class FleetManager implements Fleet{
         }
 
         Garage garage = closestGarage(currentPosition);
-        if (garage == null) {
-            return false; // There are no (accessible) garages
-        }
+        Queue<Lane> directRoute = (garage == null)
+                ? null
+                : pathfinder.findPath(currentPosition, garage.getEntrance());
 
-        Queue<Lane> directRoute = pathfinder.findPath(currentPosition, garage.getEntrance());
-        if (directRoute.isEmpty()) {
+        // No garage or no reachable garage -> the broken-down vehicle is scrapped
+        // in place so it doesn't block the road forever (previously the vehicle
+        // would sit on the road with state=MAINTENANCE and never move).
+        if (garage == null || directRoute == null || directRoute.isEmpty()) {
+            scrapVehicleOnRoad(vehicleId, garage == null
+                    ? "no garage available"
+                    : "no path to nearest garage");
             return false;
         }
 
         vehiclesMaintained.put(vehicleId, garage);
         vehicle.assignMaintenanceRoute(directRoute);
         return true;
+    }
+
+    /**
+     * Despawn a broken-down vehicle that has nowhere to go for repairs. Removes it
+     * from traffic, the engine tick loop, and the fleet registry — equivalent to
+     * losing the vehicle (no refund, since it's broken).
+     */
+    private void scrapVehicleOnRoad(int vehicleId, String reason) {
+        Vehicle vehicle = allVehicles.get(vehicleId);
+        if (vehicle == null) {
+            return;
+        }
+        trafficController.removeVehicle(vehicle);
+        vehicle.setCurrentLane(null);
+        vehiclesMaintained.remove(vehicleId);
+        engine.unregisterTickable((Tickable) vehicle);
+        allVehicles.remove(vehicleId);
+        com.group12.miata.util.GameLog.log(
+                "Vehicle #" + vehicleId + " broke down and was scrapped (" + reason + ").");
     }
 
     public boolean vehicleArrivedAtGarage(int vehicleId) {
@@ -301,6 +338,21 @@ public class FleetManager implements Fleet{
 
     private boolean assignRouteInternal(int vehicleId, List<Stop> stops, CargoType type, boolean force) {
         Vehicle vehicle = allVehicles.get(vehicleId);
+        if (vehicle == null) {
+            return false;
+        }
+
+        // Verify the vehicle can actually handle this cargo type. Otherwise the
+        // vehicle drives the route forever but never loads/unloads anything
+        // (Car/Bus.onStop only handle passenger stops; Truck.onStop only handles
+        // freight stops), which looks like "the car doesn't load the material".
+        if (!vehicleSupportsCargo(vehicle.getType(), type)) {
+            com.group12.miata.util.GameLog.log(
+                    "Cannot assign route: vehicle #" + vehicleId + " is a "
+                            + vehicle.getType() + " and can't carry "
+                            + (type == CargoType.FREIGHT ? "freight" : "passengers") + ".");
+            return false;
+        }
 
         Queue<Stop> queue = new LinkedList<>();
         for (Stop stop : stops) {
@@ -317,6 +369,13 @@ public class FleetManager implements Fleet{
 
         vehicle.assignRoute(queue, force);
         return true;
+    }
+
+    private boolean vehicleSupportsCargo(VehicleType vehicleType, CargoType cargo) {
+        return switch (cargo) {
+            case PASSNGR -> vehicleType == VehicleType.CAR || vehicleType == VehicleType.BUS;
+            case FREIGHT -> vehicleType == VehicleType.TRUCK;
+        };
     }
 
     private boolean spawnVehicle(Vehicle vehicle) {

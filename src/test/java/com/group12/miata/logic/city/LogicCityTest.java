@@ -15,8 +15,9 @@ class LogicCityTest {
         EconManager econ = new EconManager(100);
         CityClass city = new CityClass("Test City", econ);
 
+        // 2 STEEL × $200 = $400 income, on top of $100 start.
         assertTrue(city.receiveFreight(FreightType.STEEL, 2));
-        assertEquals(130, econ.getBalance());
+        assertEquals(500, econ.getBalance());
     }
 
     @Test
@@ -34,7 +35,7 @@ class LogicCityTest {
         CityClass city = new CityClass("Budapest", new EconManager(0));
 
         assertEquals("Budapest", city.getName());
-        assertEquals(15, city.getMaterialPrice(FreightType.STEEL));
+        assertEquals(200, city.getMaterialPrice(FreightType.STEEL));
         assertEquals(0, city.getMaterialPrice(null));
     }
 }

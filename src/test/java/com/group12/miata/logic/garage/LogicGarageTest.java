@@ -149,6 +149,11 @@ class LogicGarageTest {
         }
 
         @Override
+        public int getRunningCost() {
+            return 0;
+        }
+
+        @Override
         public String getCarryingType() {
             return "";
         }

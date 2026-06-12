@@ -92,8 +92,23 @@ public class MapPanel extends JPanel {
 
     private ClickMode clickMode = ClickMode.BUILD_ROAD;
     private BiConsumer<Integer, Integer> externalClickHandler;
+    private DragBuildHandler externalDragBuildHandler;
     private int selX = -1, selY = -1;
     private int hoverX = -1, hoverY = -1;
+
+    // Drag-to-build state — when in BUILD_ROAD mode, left-click-drag traces a
+    // road path that the player confirms on release instead of clicking each tile.
+    private boolean dragBuildActive = false;
+    private int dragBuildStartTileX = -1, dragBuildStartTileY = -1;
+    private int dragBuildEndTileX = -1, dragBuildEndTileY = -1;
+    private boolean rightPanning = false;
+    private Point rightPanLast;
+
+    /** Callback for confirmed road drag-builds. */
+    @FunctionalInterface
+    public interface DragBuildHandler {
+        void onDragBuild(int startX, int startY, int endX, int endY);
+    }
 
     // Lush grass palette with subtle variation for natural-looking terrain
     private static final Color EMPTY     = new Color(118, 173, 86);
@@ -189,6 +204,15 @@ public class MapPanel extends JPanel {
         MouseAdapter mouse = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
+                // Right-button drag pans the map in any mode (useful in BUILD_ROAD
+                // where the left button is repurposed for drag-build).
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    stopInertia();
+                    rightPanning = true;
+                    rightPanLast = e.getPoint();
+                    setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                    return;
+                }
                 if (!SwingUtilities.isLeftMouseButton(e)) return;
                 stopInertia();
                 dragStart = e.getPoint();
@@ -199,13 +223,52 @@ public class MapPanel extends JPanel {
                 inertiaVX = 0.0;
                 inertiaVY = 0.0;
                 lastDragTimeNanos = System.nanoTime();
+
+                // If we're in road-build mode, capture the start tile so a subsequent
+                // drag can preview a path of road tiles.
+                if (clickMode == ClickMode.BUILD_ROAD) {
+                    Point tile = screenToIso(e.getX(), e.getY());
+                    if (map.isInBounds(tile.x, tile.y)) {
+                        dragBuildStartTileX = tile.x;
+                        dragBuildStartTileY = tile.y;
+                        dragBuildEndTileX = tile.x;
+                        dragBuildEndTileY = tile.y;
+                    }
+                }
             }
 
             @Override
             public void mouseDragged(MouseEvent e) {
+                if (rightPanning) {
+                    if (viewport == null || rightPanLast == null) return;
+                    int dx = e.getX() - rightPanLast.x;
+                    int dy = e.getY() - rightPanLast.y;
+                    if (dx != 0 || dy != 0) {
+                        Point viewPos = viewport.getViewPosition();
+                        setViewPositionClamped(viewPos.x - dx, viewPos.y - dy);
+                        rightPanLast = e.getPoint();
+                    }
+                    return;
+                }
                 if (viewport == null || dragStart == null) return;
                 int startDx = e.getX() - dragStart.x;
                 int startDy = e.getY() - dragStart.y;
+
+                // Road drag-build path: don't pan; trace tiles instead.
+                if (clickMode == ClickMode.BUILD_ROAD && dragBuildStartTileX >= 0) {
+                    if (!dragBuildActive && Math.abs(startDx) + Math.abs(startDy) >= DRAG_THRESHOLD) {
+                        dragBuildActive = true;
+                    }
+                    if (dragBuildActive) {
+                        Point tile = screenToIso(e.getX(), e.getY());
+                        if (map.isInBounds(tile.x, tile.y)) {
+                            dragBuildEndTileX = tile.x;
+                            dragBuildEndTileY = tile.y;
+                        }
+                    }
+                    return;
+                }
+
                 if (!dragging) {
                     if (Math.abs(startDx) + Math.abs(startDy) < DRAG_THRESHOLD) {
                         return;
@@ -250,7 +313,31 @@ public class MapPanel extends JPanel {
 
             @Override
             public void mouseReleased(MouseEvent e) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    rightPanning = false;
+                    rightPanLast = null;
+                    setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
+                    return;
+                }
                 if (!SwingUtilities.isLeftMouseButton(e)) return;
+
+                // Finalize a road drag-build operation.
+                if (dragBuildActive) {
+                    boolean handled = false;
+                    if (externalDragBuildHandler != null) {
+                        externalDragBuildHandler.onDragBuild(
+                                dragBuildStartTileX, dragBuildStartTileY,
+                                dragBuildEndTileX, dragBuildEndTileY);
+                        handled = true;
+                    }
+                    dragBuildActive = false;
+                    dragBuildStartTileX = dragBuildStartTileY = -1;
+                    dragBuildEndTileX = dragBuildEndTileY = -1;
+                    dragStart = null;
+                    dragLast = null;
+                    if (handled) return;
+                }
+
                 if (dragging) {
                     dragging = false;
                     setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
@@ -267,6 +354,9 @@ public class MapPanel extends JPanel {
                 Point tile = screenToIso(e.getX(), e.getY());
                 int x = tile.x;
                 int y = tile.y;
+                // Reset any in-flight drag-build state for non-drag clicks.
+                dragBuildStartTileX = dragBuildStartTileY = -1;
+                dragBuildEndTileX = dragBuildEndTileY = -1;
                 if (x < 0 || x >= map.getWidth() || y < 0 || y >= map.getHeight()) return;
                 selX = x;
                 selY = y;
@@ -323,6 +413,7 @@ public class MapPanel extends JPanel {
     public void setClickMode(ClickMode m)                              { this.clickMode = m; }
     public ClickMode getClickMode()                                     { return clickMode; }
     public void setExternalClickHandler(BiConsumer<Integer, Integer> h)  { this.externalClickHandler = h; }
+    public void setExternalDragBuildHandler(DragBuildHandler h)          { this.externalDragBuildHandler = h; }
     public void setTrafficLightManager(TrafficLightManager tlm)         { this.trafficLightManager = tlm; }
     public int getSelectedX() { return selX; }
     public int getSelectedY() { return selY; }
@@ -555,6 +646,7 @@ public class MapPanel extends JPanel {
         drawSelection(g2);
         drawHoverIndustryInfo(g2);
         drawPlacementPreview(g2);
+        drawRoadDragPreview(g2);
         g2.dispose();
     }
 
@@ -632,6 +724,59 @@ public class MapPanel extends JPanel {
         g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.3f));
         drawTileSprite(g, previewSpriteFrame, mc.x, mtTopY, 0);
         g.setComposite(old);
+    }
+
+    /**
+     * Visualize the drag-build road path during a left-click drag in BUILD_ROAD
+     * mode. Tiles already containing roads/cities/industries are tinted differently
+     * so the player sees which tiles will actually be built vs skipped.
+     */
+    private void drawRoadDragPreview(Graphics2D g) {
+        if (!dragBuildActive) return;
+        if (dragBuildStartTileX < 0 || dragBuildEndTileX < 0) return;
+        java.util.List<int[]> path = computeRoadPath(
+                dragBuildStartTileX, dragBuildStartTileY,
+                dragBuildEndTileX,   dragBuildEndTileY);
+        if (path.isEmpty()) return;
+
+        java.awt.Composite oldC = g.getComposite();
+        for (int[] xy : path) {
+            int tx = xy[0], ty = xy[1];
+            if (!map.isInBounds(tx, ty)) continue;
+            Tile t = map.getTile(tx, ty);
+            Color fill;
+            TileType type = t.getType();
+            if (type == TileType.EMPTY)            fill = new Color(80, 220, 100, 110);   // buildable
+            else if (type == TileType.FOREST)      fill = new Color(255, 180, 40, 130);   // extra cost
+            else if (type == TileType.ROAD)        fill = new Color(120, 160, 220, 90);   // already road
+            else                                   fill = new Color(220, 60, 60, 130);    // blocked
+            Point c = isoToScreen(tx, ty);
+            int lift = getTileLift(t);
+            Polygon diamond = diamondAt(c.x, c.y - lift, isoHalfW, isoHalfH);
+            g.setColor(fill);
+            g.fillPolygon(diamond);
+            g.setColor(new Color(255, 255, 255, 80));
+            g.drawPolygon(diamond);
+        }
+        g.setComposite(oldC);
+    }
+
+    /** L-shape path between two tiles (horizontal first, then vertical). Public so
+     *  callers can iterate the same tile set used in the preview. */
+    public java.util.List<int[]> computeRoadPath(int x1, int y1, int x2, int y2) {
+        java.util.List<int[]> path = new java.util.ArrayList<>();
+        if (!map.isInBounds(x1, y1) || !map.isInBounds(x2, y2)) return path;
+        int cx = x1, cy = y1;
+        while (cx != x2) {
+            path.add(new int[] { cx, cy });
+            cx += (x2 > cx) ? 1 : -1;
+        }
+        while (cy != y2) {
+            path.add(new int[] { cx, cy });
+            cy += (y2 > cy) ? 1 : -1;
+        }
+        path.add(new int[] { cx, cy });
+        return path;
     }
 
     private void drawSelection(Graphics2D g) {
