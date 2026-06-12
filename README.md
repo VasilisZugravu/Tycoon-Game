@@ -7,9 +7,12 @@ Miata is an exciting Transport Tycoon game inspired by OpenTTD. Buy vehicles, cr
 
 ## Features
 - Buy and sell cars, trucks and buses
-- Place bus stops to unlock passenger routes
-- Place freight stops near industries and cities to move freight around
+- Place bus stops to unlock passenger routes — stops near cities accumulate waiting passengers based on the city's population
+- Place freight stops near industries and cities to move freight around; longer hauls pay more
+- Cities grow when you serve them well: transported passengers and delivered goods boost population, which in turn creates more demand
 - Build garages to repair broken down vehicles and keep the routes running
+- Demolish roads, stops, signals and garages with the bulldozer tool to redesign your network
+- Yearly profit-and-loss statement, loans with interest, and bankruptcy if you run out of cash
 - Create a lucrative transportation network and watch the money flowing in
 
 ## Further Reading

@@ -11,4 +11,7 @@ public interface Econ {
         boolean takeLoan(int amount);
         boolean repayLoan(int amount);
         void accrueLoanInterest();
+
+        /** Closes the yearly profit-and-loss statement; called once per in-game year. */
+        default void rollFinancialYear() { }
 }

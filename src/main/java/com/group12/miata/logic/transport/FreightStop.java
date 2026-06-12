@@ -46,6 +46,14 @@ public class FreightStop extends StopClass {
     }
 
     public int unloadFreight(FreightType type, int amountCarrying) {
+        return unloadFreight(type, amountCarrying, 1.0);
+    }
+
+    /**
+     * Unloads cargo; city deliveries are paid at the base price scaled by
+     * {@code payMultiplier} (longer hauls pay more, Transport Tycoon style).
+     */
+    public int unloadFreight(FreightType type, int amountCarrying, double payMultiplier) {
         if(attachedIndustry != null) {
             Set<FreightType> acceptedInputs =  attachedIndustry.getInputs();
 
@@ -55,7 +63,7 @@ public class FreightStop extends StopClass {
             return 0; // for the time being, we might implement an explicit unsupported message
         }
         else if(attachedCity != null) {
-            if(attachedCity.receiveFreight(type, amountCarrying)){
+            if(attachedCity.receiveFreight(type, amountCarrying, payMultiplier)){
                 return amountCarrying;
             }
             return 0;

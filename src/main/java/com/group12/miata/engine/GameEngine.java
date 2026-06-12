@@ -53,6 +53,7 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
         // Managers are created once when the game economy becomes available.
         if (this.stopManager == null) {
             this.stopManager = new StopManager(economy, map);
+            registerTickable(this.stopManager);
         }
         if (this.fleetManager == null) {
             this.fleetManager = new FleetManager(economy, map, this);
@@ -187,6 +188,12 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
         map.clearEntities();
         entitiesInitialized = false;
         initializeEntitiesFromMap();
+
+        // clearTickables() (save load) also dropped the stop manager's demand
+        // accrual — re-register it so bus stops keep generating passengers.
+        if (stopManager != null && !tickables.contains(stopManager)) {
+            registerTickable(stopManager);
+        }
     }
 
     public TileTypeQueryService getTileTypeQueryService() {
@@ -233,6 +240,10 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
                 City city = new CityClass("City " + (++cityCounter), economy);
                 for (int[] pos : cityRegion) {
                     map.getTile(pos[0], pos[1]).setCity(city);
+                }
+
+                if (city instanceof Tickable) {
+                    registerTickable((Tickable) city);
                 }
             }
         }
@@ -340,6 +351,7 @@ public class GameEngine implements Runnable, VehicleTrafficControl {
 
         if (economy != null && tickCount % GameCalendar.ticksPerYear() == 0) {
             economy.accrueLoanInterest();
+            economy.rollFinancialYear();
         }
 
         TickContext context = new TickContext(tickCount, currentSpeed);

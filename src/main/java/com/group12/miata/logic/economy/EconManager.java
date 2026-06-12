@@ -10,6 +10,13 @@ public class EconManager implements Econ {
     private boolean bankrupt;
     private int loanBalance;
 
+    // Yearly profit-and-loss statement. Loans are balance-sheet items, not
+    // income/expenses, so takeLoan/repayLoan back their amounts out again.
+    private long incomeThisYear;
+    private long expensesThisYear;
+    private long incomeLastYear;
+    private long expensesLastYear;
+
     public EconManager(int startingMoney) {
         this.money = startingMoney; // Would probably be defined in main during startup or fetched from a save file.
     }
@@ -29,6 +36,9 @@ public class EconManager implements Econ {
     @Override
     public void addBalance(int amount) {
         money += amount;
+        if (amount > 0) {
+            incomeThisYear += amount;
+        }
         if (money > 0) {
             bankrupt = false;
         }
@@ -38,6 +48,9 @@ public class EconManager implements Econ {
     public boolean spendBalance(int amount) {
         if (money >= amount) {
             money -= amount;
+            if (amount > 0) {
+                expensesThisYear += amount;
+            }
             return true;
         }
         return false; // Not enough money
@@ -48,6 +61,7 @@ public class EconManager implements Econ {
         if (amount <= 0) {
             return;
         }
+        expensesThisYear += Math.min(amount, money);
         if (money >= amount) {
             money -= amount;
             return;
@@ -81,6 +95,7 @@ public class EconManager implements Econ {
         }
         loanBalance += amount;
         addBalance(amount);
+        incomeThisYear -= amount; // borrowed cash is not revenue
         GameLog.log("Took out a loan of $" + amount + ". Outstanding loan: $" + loanBalance + ".");
         return true;
     }
@@ -95,6 +110,7 @@ public class EconManager implements Econ {
             return false;
         }
         loanBalance -= repayment;
+        expensesThisYear -= repayment; // principal repayment is not an expense
         GameLog.log("Repaid $" + repayment + " of loan. Outstanding loan: $" + loanBalance + ".");
         return true;
     }
@@ -114,5 +130,33 @@ public class EconManager implements Econ {
 
     public void setLoanBalance(int loanBalance) {
         this.loanBalance = Math.max(0, loanBalance);
+    }
+
+    @Override
+    public void rollFinancialYear() {
+        long profit = incomeThisYear - expensesThisYear;
+        GameLog.log("Annual report — income: $" + incomeThisYear
+                + ", expenses: $" + expensesThisYear
+                + ", profit: " + (profit < 0 ? "-$" + (-profit) : "$" + profit) + ".");
+        incomeLastYear = incomeThisYear;
+        expensesLastYear = expensesThisYear;
+        incomeThisYear = 0;
+        expensesThisYear = 0;
+    }
+
+    public long getIncomeThisYear() {
+        return incomeThisYear;
+    }
+
+    public long getExpensesThisYear() {
+        return expensesThisYear;
+    }
+
+    public long getIncomeLastYear() {
+        return incomeLastYear;
+    }
+
+    public long getExpensesLastYear() {
+        return expensesLastYear;
     }
 }

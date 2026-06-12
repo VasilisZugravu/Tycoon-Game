@@ -8,6 +8,9 @@ import com.group12.miata.map.GameMap;
 
 public class Car extends BaseVehicle {
     private int passengers = 0;
+    private int boardedAtX = -1;
+    private int boardedAtY = -1;
+
     public Car(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder, FleetManager fleetManager) {
         super(specs, map, trafficController, pathFinder, fleetManager);
     }
@@ -19,8 +22,18 @@ public class Car extends BaseVehicle {
     @Override
     protected void onStop(Stop stop) {
         if (stop.getType() == CargoType.PASSNGR && stop instanceof BusStop busStop && stop.isActive()) {
-            int passengerChange = busStop.busArrival(passengers, this.getCapacity(), this.getType());
-            passengers += passengerChange;
+            if (passengers > 0) {
+                int fromX = boardedAtX >= 0 ? boardedAtX : stop.getX();
+                int fromY = boardedAtY >= 0 ? boardedAtY : stop.getY();
+                busStop.alightPassengers(passengers, fromX, fromY, this.getType());
+                passengers = 0;
+            }
+            int boarded = busStop.boardPassengers(this.getCapacity());
+            if (boarded > 0) {
+                passengers = boarded;
+                boardedAtX = stop.getX();
+                boardedAtY = stop.getY();
+            }
         } else {
             // Stop probably removed, skip...
         }
@@ -29,6 +42,8 @@ public class Car extends BaseVehicle {
     @Override
     protected void resetCargo() {
         this.passengers = 0;
+        this.boardedAtX = -1;
+        this.boardedAtY = -1;
     }
 
     @Override

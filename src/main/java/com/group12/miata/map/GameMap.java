@@ -232,6 +232,15 @@ public class GameMap implements TileTypeQueryService {
         return BuildResult.SUCCESS;
     }
 
+    /** Demolishes a player-built or generated road tile back to empty grass. */
+    public boolean removeRoad(int x, int y) {
+        if (!isInBounds(x, y) || grid[x][y].getType() != TileType.ROAD) {
+            return false;
+        }
+        grid[x][y].setType(TileType.EMPTY);
+        return true;
+    }
+
     public BuildResult forceBuildRoadOnForest(int x, int y) {
         if (x < 0 || x >= width || y < 0 || y >= height) return BuildResult.ERROR_OUT_OF_BOUNDS;
 

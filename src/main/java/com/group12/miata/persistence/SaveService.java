@@ -195,7 +195,7 @@ public final class SaveService {
             stopManager.clearStops();
             List<GameState.StopState> busStops = state.busStops() == null ? List.of() : state.busStops();
             for (GameState.StopState stop : busStops) {
-                BusStop busStop = new BusStop(stop.x(), stop.y(), economy);
+                BusStop busStop = new BusStop(stop.x(), stop.y(), economy, map.getCityAt(stop.x(), stop.y()));
                 if (busStop instanceof StopClass sc) {
                     sc.setActive(stop.active());
                 }

@@ -1,15 +1,20 @@
 package com.group12.miata.logic.transport;
 
+import com.group12.miata.engine.TickContext;
+import com.group12.miata.engine.Tickable;
 import com.group12.miata.logic.economy.Econ;
 import com.group12.miata.map.GameMap;
 
 import java.util.HashMap;
 import java.util.Map;
 
-public class StopManager {
+public class StopManager implements Tickable {
+
+    private static final long WAITING_ACCRUAL_INTERVAL = 5; // ticks between demand updates
 
     private final Econ econ;
     private final GameMap map;
+    private long nextTick;
     public record Coord(int x, int y) {} // Used in hashmap
 
     // Storing coords here as well, when each bus stop has them and are immutable, makes sense for fast lookup i.e. by the ui
@@ -55,7 +60,7 @@ public class StopManager {
                 return true; // Success
             }
             else if (type == CargoType.PASSNGR && map.isRoad(x, y) && !map.isCrossroad(x, y)) {
-                BusStop newStop = new BusStop(x, y, econ);
+                BusStop newStop = new BusStop(x, y, econ, map.getCityAt(x, y));
                 busStops.put(new Coord(x, y), newStop);
                 return true;
             }
@@ -114,4 +119,31 @@ public class StopManager {
         freightStops.put(new Coord(stop.getX(), stop.getY()), stop);
     }
 
+    // ── Passenger demand accrual ─────────────────────────────────────────────
+    // The manager ticks periodically and lets every bus stop grow its queue of
+    // waiting passengers based on the population of the city it serves.
+
+    @Override
+    public long getTickInterval() {
+        return WAITING_ACCRUAL_INTERVAL;
+    }
+
+    @Override
+    public long getNextTick() {
+        return nextTick;
+    }
+
+    @Override
+    public void setNextTick(long nextTick) {
+        this.nextTick = nextTick;
+    }
+
+    @Override
+    public void onTick(TickContext context) {
+        for (Stop stop : busStops.values()) {
+            if (stop instanceof BusStop busStop) {
+                busStop.accrueWaiting(WAITING_ACCRUAL_INTERVAL);
+            }
+        }
+    }
 }

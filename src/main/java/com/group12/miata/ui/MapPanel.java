@@ -50,7 +50,7 @@ import com.group12.miata.util.GameLog;
 
 public class MapPanel extends JPanel {
 
-    public enum ClickMode { BUILD_ROAD, PLACE_BUS_STOP, PLACE_FREIGHT_STOP, ADD_ROUTE_POINT, INSPECT, PLACE_TRAFFIC_LIGHT, PLACE_GARAGE, PLACE_CITY_SPRITE, ERASE_CITY_SPRITE }
+    public enum ClickMode { BUILD_ROAD, PLACE_BUS_STOP, PLACE_FREIGHT_STOP, ADD_ROUTE_POINT, INSPECT, PLACE_TRAFFIC_LIGHT, PLACE_GARAGE, PLACE_CITY_SPRITE, ERASE_CITY_SPRITE, DEMOLISH }
 
     private final GameMap map;
     private final GameEngine engine;

@@ -58,12 +58,15 @@ public class MainWindow extends JFrame {
     private static final int ROAD_COST = 100;
     private static final int TRAFFIC_LIGHT_COST = 500;
     private static final int GARAGE_COST = 2000;
+    private static final int DEMOLISH_COST = 25;
     private static final int EVENT_LOG_LIMIT = 100;
     private static final String SAVE_EXTENSION = "json";
     private static final String SAVE_FILTER_DESCRIPTION = "Miata save files (*.json)";
 
     private JLabel statusLabel, fundsLabel, tickLabel, fleetInfoLabel, tileInfoLabel;
     private JLabel cashLabel, loanLabel, fleetValueLabel, netWorthLabel;
+    private JLabel incomeLabel, expensesLabel, lastYearLabel;
+    private boolean bankruptcyNotified = false;
     private JButton[] speedButtons;
     private JComboBox<VehicleModels> buyCombo;
     private JComboBox<String> vehicleCombo;
@@ -73,7 +76,7 @@ public class MainWindow extends JFrame {
     private final List<Stop> pendingRoute = new ArrayList<>();
     private Path lastSaveDir = Path.of("saves");
 
-    private JButton roadBtn, busStopBtn, freightBtn, routeBtn, inspectBtn, tlBtn, garageBtn;
+    private JButton roadBtn, busStopBtn, freightBtn, routeBtn, inspectBtn, tlBtn, garageBtn, demolishBtn;
     private JButton citySpriteBtn;
     private JButton eraseCitySpriteBtn;
     private JToggleButton forcePlaceBtn;
@@ -250,18 +253,21 @@ public class MainWindow extends JFrame {
         roadBtn    = wideTBtn(Glyph.ROAD, "Road",     "$" + ROAD_COST, "Click a tile to build a road.");
         garageBtn  = wideTBtn(Glyph.GARAGE, "Garage", "$" + GARAGE_COST, "Click a non-road tile next to a road.");
         tlBtn      = wideTBtn(Glyph.TRAFFIC_LIGHT, "Signal", "$" + TRAFFIC_LIGHT_COST, "Click a crossroad tile.");
+        demolishBtn = wideTBtn(Glyph.WARNING, "Demolish", "$" + DEMOLISH_COST, "Click a road, stop, signal or garage to remove it.");
         citySpriteBtn      = wideTBtn(Glyph.CITY, "Place Sprite", null, "Open the city sprite chooser and click a city tile.");
         eraseCitySpriteBtn = wideTBtn(Glyph.ERASE, "Erase Sprite",  null, "Click a placed city sprite to remove it.");
 
         roadBtn.addActionListener(e -> setMode(MapPanel.ClickMode.BUILD_ROAD));
         garageBtn.addActionListener(e -> setMode(MapPanel.ClickMode.PLACE_GARAGE));
         tlBtn.addActionListener(e -> setMode(MapPanel.ClickMode.PLACE_TRAFFIC_LIGHT));
+        demolishBtn.addActionListener(e -> setMode(MapPanel.ClickMode.DEMOLISH));
         citySpriteBtn.addActionListener(e -> setMode(MapPanel.ClickMode.PLACE_CITY_SPRITE));
         eraseCitySpriteBtn.addActionListener(e -> setMode(MapPanel.ClickMode.ERASE_CITY_SPRITE));
 
         tb.add(roadBtn);            tb.add(Box.createVerticalStrut(4));
         tb.add(garageBtn);          tb.add(Box.createVerticalStrut(4));
         tb.add(tlBtn);              tb.add(Box.createVerticalStrut(4));
+        tb.add(demolishBtn);        tb.add(Box.createVerticalStrut(4));
         tb.add(citySpriteBtn);      tb.add(Box.createVerticalStrut(4));
         tb.add(eraseCitySpriteBtn); tb.add(Box.createVerticalStrut(6));
 
@@ -429,6 +435,25 @@ public class MainWindow extends JFrame {
         netWorthLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
         netWorthLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         finc.add(netWorthLabel);
+        finc.add(Box.createVerticalStrut(6));
+
+        incomeLabel = new JLabel("Income (year): $0");
+        incomeLabel.setForeground(GREEN);
+        incomeLabel.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        incomeLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        finc.add(incomeLabel);
+
+        expensesLabel = new JLabel("Expenses (year): $0");
+        expensesLabel.setForeground(RED);
+        expensesLabel.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        expensesLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        finc.add(expensesLabel);
+
+        lastYearLabel = new JLabel("Last year: —");
+        lastYearLabel.setForeground(MUTED);
+        lastYearLabel.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        lastYearLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        finc.add(lastYearLabel);
         finc.add(Box.createVerticalStrut(8));
 
         JButton borrowBtn = btn("Borrow $10k");
@@ -797,15 +822,33 @@ public class MainWindow extends JFrame {
                             info.append("Out: ").append(ft).append(" ").append(ind.getStoredAmount(ft)).append("/").append(ind.getStoredAmount(ft)+ind.getEmptySpace(ft)).append("<br>");
                     }
                 } else if (t == TileType.CITY) {
-                    City c = map.getCityAt(x, y);
+                    City c = map.getTile(x, y).getCity();
+                    if (c == null) c = map.getCityAt(x, y);
                     if (c != null) {
                         info.append("<b>City: ").append(c.getName()).append("</b><br>");
+                        info.append("Population: ").append(String.format("%,d", c.getPopulation())).append("<br>");
                         info.append("Generates passenger demand<br>");
                         info.append("Accepts freight deliveries<br>");
                     }
                 } else if (t == TileType.ROAD) {
                     Stop s = findStop(x, y);
-                    if (s != null) info.append("Stop: ").append(s instanceof BusStop ? "Bus" : "Freight").append("<br>");
+                    if (s instanceof BusStop bs) {
+                        info.append("Stop: Bus<br>");
+                        info.append("Waiting passengers: ").append(bs.getWaitingPassengers()).append("<br>");
+                        if (bs.getCity() != null) {
+                            info.append("Serves: ").append(bs.getCity().getName())
+                                    .append(" (pop. ").append(String.format("%,d", bs.getCity().getPopulation())).append(")<br>");
+                        } else {
+                            info.append("<i>No city nearby — few passengers</i><br>");
+                        }
+                    } else if (s instanceof FreightStop fsStop) {
+                        info.append("Stop: Freight<br>");
+                        if (fsStop.getAttachedIndustry() != null) {
+                            info.append("Serves: ").append(fsStop.getAttachedIndustry().getType()).append("<br>");
+                        } else if (fsStop.getAttachedCity() != null) {
+                            info.append("Serves: ").append(fsStop.getAttachedCity().getName()).append(" (sells goods)<br>");
+                        }
+                    }
                     if (trafficLightManager.hasTrafficLight(x, y)) info.append("Has traffic light<br>");
                 }
                 info.append("</html>");
@@ -832,8 +875,72 @@ public class MainWindow extends JFrame {
                 mapPanel.removeManualCitySprite(x, y);
                 status("Erased city sprite at (" + x + "," + y + ").");
             }
+            case DEMOLISH -> doDemolish(x, y);
         }
         refresh();
+    }
+
+    /**
+     * Bulldozer: removes whatever the player built on the clicked tile, in
+     * order of priority — stop, traffic light, garage, then the road itself.
+     * Roads cost a small clearing fee and can't be removed under a vehicle.
+     */
+    private void doDemolish(int x, int y) {
+        if (!map.isInBounds(x, y)) { status("Out of bounds."); return; }
+
+        if (findStop(x, y) != null) {
+            stopManager.removeStop(x, y);
+            status("Stop removed at (" + x + "," + y + ").");
+            return;
+        }
+
+        if (trafficLightManager != null && trafficLightManager.hasTrafficLight(x, y)) {
+            trafficLightManager.removeTrafficLight(x, y);
+            status("Traffic light removed at (" + x + "," + y + ").");
+            return;
+        }
+
+        if (fleetManager != null) {
+            for (com.group12.miata.logic.garage.Garage g : fleetManager.getAllGarages()) {
+                if (g.getX() == x && g.getY() == y) {
+                    if (g.getCurrentVehicle() != null || !g.getWaitingVehicles().isEmpty()) {
+                        status("Cannot demolish garage — vehicles are inside.");
+                        return;
+                    }
+                    fleetManager.unregisterGarage(g.getEntrance());
+                    status("Garage demolished at (" + x + "," + y + ").");
+                    return;
+                }
+            }
+        }
+
+        if (map.isRoad(x, y)) {
+            if (isVehicleOnTile(x, y)) {
+                status("Cannot demolish — a vehicle is on that road tile.");
+                return;
+            }
+            if (!economy.spendBalance(DEMOLISH_COST)) {
+                status("Not enough funds to demolish ($" + DEMOLISH_COST + ").");
+                return;
+            }
+            map.removeRoad(x, y);
+            mapPanel.invalidateMapCache();
+            status("Road removed at (" + x + "," + y + "). -$" + DEMOLISH_COST);
+            return;
+        }
+
+        status("Nothing to demolish at (" + x + "," + y + ").");
+    }
+
+    private boolean isVehicleOnTile(int x, int y) {
+        if (fleetManager == null) return false;
+        for (Vehicle v : fleetManager.getAllVehicles()) {
+            var pos = v.getCurrentPosition();
+            if (pos != null && pos.x() == x && pos.y() == y) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -1033,7 +1140,7 @@ public class MainWindow extends JFrame {
 
     private void setMode(MapPanel.ClickMode mode) {
         currentMode = mode; mapPanel.setClickMode(mode);
-        JButton[] all = {roadBtn, citySpriteBtn, eraseCitySpriteBtn, busStopBtn, freightBtn, routeBtn, inspectBtn, tlBtn, garageBtn};
+        JButton[] all = {roadBtn, citySpriteBtn, eraseCitySpriteBtn, busStopBtn, freightBtn, routeBtn, inspectBtn, tlBtn, garageBtn, demolishBtn};
         for (JButton b : all) {
             b.setBackground(BTN_BASE);
             b.setForeground(TEXT);
@@ -1043,6 +1150,7 @@ public class MainWindow extends JFrame {
             case BUILD_ROAD -> roadBtn; case PLACE_BUS_STOP -> busStopBtn; case PLACE_FREIGHT_STOP -> freightBtn;
             case ADD_ROUTE_POINT -> routeBtn; case INSPECT -> inspectBtn;
             case PLACE_TRAFFIC_LIGHT -> tlBtn; case PLACE_GARAGE -> garageBtn; case PLACE_CITY_SPRITE -> citySpriteBtn; case ERASE_CITY_SPRITE -> eraseCitySpriteBtn;
+            case DEMOLISH -> demolishBtn;
         };
         active.setBackground(ACCENT);
         active.setForeground(ACCENT_FG);
@@ -1057,6 +1165,7 @@ public class MainWindow extends JFrame {
             case PLACE_GARAGE -> "Garage — click a tile adjacent to road ($" + GARAGE_COST + ").";
             case PLACE_CITY_SPRITE -> "City Sprite — click a city tile to place a sprite.";
             case ERASE_CITY_SPRITE -> "Erase City Sprite — click a city tile to remove placed sprite.";
+            case DEMOLISH -> "Demolish — click a stop, signal, garage or road to remove it ($" + DEMOLISH_COST + " per road tile).";
         });
         // open or close sprite chooser when entering/exiting city sprite mode
         if (mode == MapPanel.ClickMode.PLACE_CITY_SPRITE) {
@@ -1094,7 +1203,51 @@ public class MainWindow extends JFrame {
         fleetValueLabel.setText("Fleet value: $" + String.format("%,d", fleetValue));
         netWorthLabel.setText("Net worth: $" + String.format("%,d", netWorth));
 
+        if (econManager != null) {
+            incomeLabel.setText("Income (year): $" + String.format("%,d", econManager.getIncomeThisYear()));
+            expensesLabel.setText("Expenses (year): $" + String.format("%,d", econManager.getExpensesThisYear()));
+            long lastProfit = econManager.getIncomeLastYear() - econManager.getExpensesLastYear();
+            lastYearLabel.setText("Last year: $" + String.format("%,d", econManager.getIncomeLastYear())
+                    + " in / $" + String.format("%,d", econManager.getExpensesLastYear())
+                    + " out (" + (lastProfit >= 0 ? "+" : "−") + "$" + String.format("%,d", Math.abs(lastProfit)) + ")");
+        }
+
+        checkBankruptcy();
         refreshVehicleCombo();
+    }
+
+    /**
+     * When the company can't cover a mandatory charge the player gets one
+     * warning dialog: take an emergency loan if there's headroom, otherwise
+     * it's game over (Transport Tycoon would repossess the company here).
+     */
+    private void checkBankruptcy() {
+        if (econManager == null) return;
+        if (!econManager.isBankrupt()) {
+            bankruptcyNotified = false;
+            return;
+        }
+        if (bankruptcyNotified) return;
+        bankruptcyNotified = true;
+
+        int headroom = economy.getMaxLoan() - economy.getLoanBalance();
+        if (headroom >= LOAN_STEP) {
+            int choice = JOptionPane.showConfirmDialog(this,
+                    "Your company is out of cash and can't pay its bills!\n"
+                            + "Take an emergency loan of $" + String.format("%,d", LOAN_STEP) + " to stay afloat?",
+                    "Bankruptcy Warning", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (choice == JOptionPane.YES_OPTION && economy.takeLoan(LOAN_STEP)) {
+                status("Emergency loan taken. Watch your running costs!");
+            } else {
+                status("Bankruptcy looming — sell vehicles or take a loan.");
+            }
+        } else {
+            JOptionPane.showMessageDialog(this,
+                    "Your company is bankrupt and the bank refuses further credit.\n"
+                            + "Sell vehicles to raise cash, or start a new game.",
+                    "Bankrupt!", JOptionPane.ERROR_MESSAGE);
+            status("BANKRUPT — sell assets or start a new game.");
+        }
     }
 
     private String statsRow(String l1, Object v1, String l2, Object v2) {

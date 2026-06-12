@@ -10,6 +10,8 @@ import com.group12.miata.util.GameLog;
 public class Truck extends BaseVehicle {
     private FreightType freightCarrying;
     private int fillLevel;
+    private int pickupX = -1;
+    private int pickupY = -1;
 
     public Truck(VehicleSpecs specs, GameMap map, TrafficController trafficController, Pathfinder pathFinder, FleetManager fleetManager) {
         super(specs, map, trafficController, pathFinder, fleetManager);
@@ -34,6 +36,8 @@ public class Truck extends BaseVehicle {
    protected void resetCargo() {
        this.freightCarrying = null;
        this.fillLevel = 0;
+       this.pickupX = -1;
+       this.pickupY = -1;
    }
 
    @Override
@@ -74,6 +78,8 @@ public class Truck extends BaseVehicle {
         if (loaded > 0) {
             freightCarrying = offered;
             fillLevel = loaded;
+            pickupX = stop.getX();
+            pickupY = stop.getY();
             logPickup(stop, loaded);
         }
     }
@@ -82,7 +88,7 @@ public class Truck extends BaseVehicle {
         if (freightCarrying == null || fillLevel <= 0) {
             return;
         }
-        int unloaded = stop.unloadFreight(freightCarrying, fillLevel);
+        int unloaded = stop.unloadFreight(freightCarrying, fillLevel, distancePayMultiplier(stop));
         if (unloaded <= 0) {
             return;
         }
@@ -105,7 +111,23 @@ public class Truck extends BaseVehicle {
         // PAPER on the same stop, instead of needing to revisit on a later cycle.
         if (fillLevel == 0) {
             freightCarrying = null;
+            pickupX = -1;
+            pickupY = -1;
         }
+    }
+
+    /**
+     * Longer hauls pay more (Transport Tycoon style): 1.0× at ~15 tiles,
+     * scaling from a 0.6× floor for door-to-door trips up to a 2.5× cap for
+     * cross-map deliveries. Unknown pickup (e.g. right after loading a save)
+     * pays the base rate.
+     */
+    private double distancePayMultiplier(FreightStop stop) {
+        if (pickupX < 0 || pickupY < 0) {
+            return 1.0;
+        }
+        int distance = Math.abs(stop.getX() - pickupX) + Math.abs(stop.getY() - pickupY);
+        return Math.max(0.6, Math.min(2.5, 0.5 + distance / 30.0));
     }
 
     private void logPickup(FreightStop stop, int amount) {

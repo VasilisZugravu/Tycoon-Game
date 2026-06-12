@@ -96,6 +96,11 @@ public class TrafficLightManager implements Tickable, VehicleTrafficControl {
         trafficLights.clear();
     }
 
+    /** Removes the traffic light at (x, y); returns true if one existed. */
+    public boolean removeTrafficLight(int x, int y) {
+        return trafficLights.remove(key(x, y)) != null;
+    }
+
     public void addTrafficLight(TrafficLight light) {
         if (light == null) {
             return;

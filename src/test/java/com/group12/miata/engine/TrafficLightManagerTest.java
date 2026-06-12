@@ -97,5 +97,29 @@ class TrafficLightManagerTest {
         public void mandatoryCharge(int amount) {
             balance -= amount;
         }
+
+        @Override
+        public int getLoanBalance() {
+            return 0;
+        }
+
+        @Override
+        public int getMaxLoan() {
+            return 0;
+        }
+
+        @Override
+        public boolean takeLoan(int amount) {
+            return false;
+        }
+
+        @Override
+        public boolean repayLoan(int amount) {
+            return false;
+        }
+
+        @Override
+        public void accrueLoanInterest() {
+        }
     }
 }
