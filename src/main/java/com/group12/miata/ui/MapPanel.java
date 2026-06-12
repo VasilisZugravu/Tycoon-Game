@@ -625,8 +625,11 @@ public class MapPanel extends JPanel {
         ensureStaticCache();
 
         Graphics2D g2 = (Graphics2D) g.create();
-        // Solid sky fill (cheap; previous radial gradient allocated heavy paints per frame).
-        g2.setColor(SKY_FILL);
+        // Vertical sea gradient: lighter toward the horizon (top), deep water below.
+        // A single GradientPaint per frame is cheap — no per-tile cost.
+        g2.setPaint(new java.awt.GradientPaint(
+                0, 0, shade(SKY_FILL, 1.35),
+                0, Math.max(1, getHeight()), shade(SKY_FILL, 0.55)));
         g2.fillRect(0, 0, getWidth(), getHeight());
 
         g2.scale(zoom, zoom);
@@ -823,6 +826,12 @@ public class MapPanel extends JPanel {
         Point center = isoToScreen(x, y);
         int topY = center.y - lift;
 
+        // Soil cliff under the two south-facing map borders so the island
+        // reads as a landmass instead of a floating diamond.
+        if (x == map.getWidth() - 1 || y == map.getHeight() - 1) {
+            drawMapEdgeSkirt(g, x, y, center.x, center.y);
+        }
+
         // Handle different tile types, but treat non-driveable city tiles specially so sprites can fully cover them
         if (t == TileType.ROAD) {
             drawIsoTileBase(g, center.x, center.y, lift, ROAD_BASE);
@@ -854,9 +863,18 @@ public class MapPanel extends JPanel {
                 boolean covered = coveredCityTiles.contains(key);
                 if (covered) return;
 
-                // Procedural city block: sidewalk base + a small building when no sprite placed.
+                // City block: sidewalk base, then an OpenGFX house sprite when
+                // available (mixed with procedural buildings for skyline variety).
                 drawIsoTileBase(g, center.x, center.y, lift, CITY_SIDEWALK);
-                drawProceduralCityBlock(g, x, y, center.x, topY);
+                int blockHash = tileHash(x, y);
+                SpriteFrame house = citySprites.isEmpty() || Math.floorMod(blockHash >> 6, 4) == 0
+                        ? null
+                        : pickTileSprite(citySprites, x, y);
+                if (house != null) {
+                    drawTileSprite(g, house, center.x, topY, 0);
+                } else {
+                    drawProceduralCityBlock(g, x, y, center.x, topY);
+                }
                 return;
             }
         }
@@ -896,9 +914,18 @@ public class MapPanel extends JPanel {
     private Color pickGrassBase(int x, int y) {
         int h = tileHash(x, y);
         int pick = Math.floorMod(h, 7);
-        if (pick == 0) return EMPTY_DK;
-        if (pick < 4) return EMPTY;
-        return EMPTY_ALT;
+        Color base;
+        if (pick == 0) base = EMPTY_DK;
+        else if (pick < 4) base = EMPTY;
+        else base = EMPTY_ALT;
+
+        // Low-frequency regional tint (8x8 tile patches) so the plains read as
+        // rolling meadows instead of uniform per-tile noise.
+        int region = tileHash(x >> 3, y >> 3);
+        int regionPick = Math.floorMod(region, 6);
+        if (regionPick == 0) return shade(base, 1.06);      // sunlit meadow
+        if (regionPick == 1) return shade(base, 0.93);      // damp lowland
+        return base;
     }
 
     private void drawGrassDetails(Graphics2D g, int cx, int topY, int x, int y) {
@@ -938,6 +965,41 @@ public class MapPanel extends JPanel {
             g.fillOval(gx - 1, gy - 1, 3, 2);
             g.setColor(shade(GRASS_STONE, 0.7));
             g.fillRect(gx, gy + 1, 2, 1);
+        }
+    }
+
+    // Earth tones for the map-edge cliff faces.
+    private static final Color CLIFF_SOIL = new Color(124, 92, 60);
+    private static final Color CLIFF_DARK = new Color(94, 68, 44);
+    private static final int CLIFF_DEPTH = 12;
+
+    /** Draws the soil faces hanging below a border tile (south-west and/or south-east). */
+    private void drawMapEdgeSkirt(Graphics2D g, int x, int y, int cx, int cy) {
+        int bottomY = cy + isoHalfH;
+        int h = tileHash(x, y);
+        // Slight per-tile tint so the cliff looks like layered earth, not a flat band.
+        double tint = 0.94 + Math.floorMod(h, 5) * 0.03;
+
+        if (y == map.getHeight() - 1) { // south-west face
+            Polygon face = new Polygon(
+                    new int[] { cx - isoHalfW, cx, cx, cx - isoHalfW },
+                    new int[] { cy, bottomY, bottomY + CLIFF_DEPTH, cy + CLIFF_DEPTH },
+                    4);
+            g.setColor(shade(CLIFF_SOIL, tint));
+            g.fillPolygon(face);
+            g.setColor(shade(CLIFF_DARK, tint));
+            g.fillRect(cx - isoHalfW, cy + CLIFF_DEPTH - 3, 1, 3); // tiny crack detail
+            g.drawLine(cx - isoHalfW, cy + CLIFF_DEPTH, cx, bottomY + CLIFF_DEPTH);
+        }
+        if (x == map.getWidth() - 1) { // south-east face (darker: away from light)
+            Polygon face = new Polygon(
+                    new int[] { cx, cx + isoHalfW, cx + isoHalfW, cx },
+                    new int[] { bottomY, cy, cy + CLIFF_DEPTH, bottomY + CLIFF_DEPTH },
+                    4);
+            g.setColor(shade(CLIFF_DARK, tint * 0.92));
+            g.fillPolygon(face);
+            g.setColor(shade(CLIFF_DARK, 0.75));
+            g.drawLine(cx, bottomY + CLIFF_DEPTH, cx + isoHalfW, cy + CLIFF_DEPTH);
         }
     }
 
@@ -1589,12 +1651,9 @@ public class MapPanel extends JPanel {
             }
         }
         GameLog.log("Loading OpenGFX city sprite sheets...");
-        addCitySpritesFromSheet(OPENGFX_HOUSES_ROOT + "/base-1467-1469-oldoffice.png", true);
-        addCitySpritesFromSheet(OPENGFX_HOUSES_ROOT + "/base-4444.4445.4576-offices.png", false);
-        addCitySpritesFromSheet(OPENGFX_HOUSES_ROOT + "/base-4477-4479.4577-office.png", true);
-        addCitySpritesFromSheet(OPENGFX_HOUSES_ROOT + "/buildings.png", false);
-        addCitySpritesFromSheet(OPENGFX_HOUSES_ROOT + "/morebuilding2.png", false);
-        addCitySpritesFromSheet(OPENGFX_HOUSES_ROOT + "/morebuildings.png", false);
+        addHouseSpritesFromSheet(OPENGFX_HOUSES_ROOT + "/base-1497.png");
+        addHouseSpritesFromSheet(OPENGFX_HOUSES_ROOT + "/base-1498.png");
+        addHouseSpritesFromSheet(OPENGFX_HOUSES_ROOT + "/base-1500.png");
 
         forestSprites.clear();
         addForestSpritesFromSheet(OPENGFX_TREES_ROOT + "/tree_wide_01_leaf.png");
@@ -1633,6 +1692,34 @@ public class MapPanel extends JPanel {
             idx++;
         }
         GameLog.log("-> after sheet " + resourcePath + " citySprites=" + citySprites.size());
+    }
+
+    /**
+     * Loads small OpenGFX house sprites (one TTD tile each). Unlike the office
+     * sheets these are short buildings, so the tall-sprite filters don't apply;
+     * we just skip tiny fragments (sheet page-number glyphs) and scale each
+     * house down to our 32px tile width.
+     */
+    private void addHouseSpritesFromSheet(String resourcePath) {
+        BufferedImage sheet = loadSprite(resourcePath);
+        if (sheet == null) {
+            return;
+        }
+
+        List<BufferedImage> sprites = splitSpriteSheet(sheet);
+        int idx = 0;
+        for (BufferedImage sprite : sprites) {
+            if (sprite.getWidth() < 24 || sprite.getHeight() < 16) {
+                continue; // fragment or page-number label, not a house
+            }
+            BufferedImage normalized = normalizeSprite(sprite, isoTileWidth, isoTileHeight * 5);
+            SpriteFrame frame = buildSpriteFrame(normalized, resourcePath + "#" + idx);
+            if (frame != null) {
+                citySprites.add(frame);
+            }
+            idx++;
+        }
+        GameLog.log("-> after house sheet " + resourcePath + " citySprites=" + citySprites.size());
     }
 
     private BufferedImage pickTallestSprite(List<BufferedImage> sprites) {

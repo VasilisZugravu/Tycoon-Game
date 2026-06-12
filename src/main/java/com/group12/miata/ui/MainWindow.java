@@ -1491,19 +1491,48 @@ public class MainWindow extends JFrame {
         if (path == null) { status("Load cancelled."); return; }
         try {
             java.util.List<com.group12.miata.persistence.CityPlacement> placements = SaveService.load(path, engine, map, econManager, trafficLightManager);
-            if (placements != null && !placements.isEmpty()) {
-                java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
-                for (com.group12.miata.persistence.CityPlacement cp : placements) {
-                    java.util.Map<String, Object> m = new java.util.HashMap<>();
-                    m.put("x", cp.x()); m.put("y", cp.y()); m.put("sprite", cp.sprite());
-                    m.put("rotation", cp.rotation()); m.put("footprint", cp.footprint());
-                    list.add(m);
-                }
-                mapPanel.loadManualCityPlacements(list);
-            }
+            applyLoadedCityPlacements(placements);
             status("Game loaded from " + path.toAbsolutePath());
-            refresh();
-        } catch (Exception e) { status("Load failed: " + e.getMessage()); }
+        } catch (Exception e) {
+            status("Load failed: " + e.getMessage());
+            JOptionPane.showMessageDialog(this,
+                    "Could not load \"" + path.getFileName() + "\":\n" + e.getMessage(),
+                    "Load failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Brings the UI in line with a freshly loaded game: replaces manual sprite
+     * placements (clearing stale ones), redraws the cached map layer, drops any
+     * half-built route selection and reflects the restored game speed.
+     */
+    public void applyLoadedCityPlacements(java.util.List<com.group12.miata.persistence.CityPlacement> placements) {
+        java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+        if (placements != null) {
+            for (com.group12.miata.persistence.CityPlacement cp : placements) {
+                java.util.Map<String, Object> m = new java.util.HashMap<>();
+                m.put("x", cp.x()); m.put("y", cp.y()); m.put("sprite", cp.sprite());
+                m.put("rotation", cp.rotation()); m.put("footprint", cp.footprint());
+                list.add(m);
+            }
+        }
+        mapPanel.loadManualCityPlacements(list);
+        mapPanel.invalidateMapCache();
+        pendingRoute.clear();
+        bankruptcyNotified = false;
+        syncSpeedButtons();
+        refresh();
+    }
+
+    /** Highlights the speed button matching the engine's current speed (e.g. after a load). */
+    private void syncSpeedButtons() {
+        int index = switch (engine.getSpeed()) {
+            case PAUSE -> 0;
+            case NORMAL -> 1;
+            case FAST -> 2;
+            case VERY_FAST -> 3;
+        };
+        highlightSpeedButton(speedButtons[index]);
     }
 
     // ── UI Helpers ────────────────────────────────────────────────────────────

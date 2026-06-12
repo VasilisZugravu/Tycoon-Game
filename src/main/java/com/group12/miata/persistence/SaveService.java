@@ -125,6 +125,12 @@ public final class SaveService {
         }
 
         List<GameState.IndustryState> industries = collectIndustryStates(map);
+        List<GameState.CityState> cities = collectCityStates(map);
+        GameState.FinanceState finances = new GameState.FinanceState(
+                economy.getIncomeThisYear(),
+                economy.getExpensesThisYear(),
+                economy.getIncomeLastYear(),
+                economy.getExpensesLastYear());
 
         return new GameState(
                 SAVE_VERSION,
@@ -140,8 +146,10 @@ public final class SaveService {
                 trafficLights,
                 garages,
                 vehicles,
-                industries
-            , cityPlacements
+                industries,
+                cityPlacements,
+                cities,
+                finances
         );
     }
 
@@ -189,6 +197,17 @@ public final class SaveService {
         engine.rebuildEntitiesFromMap();
 
         applyIndustryStates(map, state.industries());
+        applyCityStates(map, state.cities());
+
+        // Restore the yearly P&L so the finance panel matches the loaded game
+        // (old saves have no finance block — start the year fresh).
+        GameState.FinanceState finances = state.finances();
+        if (finances != null) {
+            economy.restoreFinances(finances.incomeThisYear(), finances.expensesThisYear(),
+                    finances.incomeLastYear(), finances.expensesLastYear());
+        } else {
+            economy.restoreFinances(0, 0, 0, 0);
+        }
 
         StopManager stopManager = engine.getStopManager();
         if (stopManager != null) {
@@ -291,6 +310,89 @@ public final class SaveService {
 
         GameSpeed speed = state.speed() == null ? GameSpeed.NORMAL : state.speed();
         engine.setSpeed(speed);
+    }
+
+    /**
+     * Records each city's population, keyed by the top-left (min x, min y) tile
+     * of its contiguous region — the same flood-fill the engine uses to create
+     * the city entities, so anchors match across save and load.
+     */
+    private static List<GameState.CityState> collectCityStates(GameMap map) {
+        List<GameState.CityState> cities = new ArrayList<>();
+        forEachCityRegion(map, (anchorX, anchorY, tile) -> {
+            if (tile.getCity() != null) {
+                cities.add(new GameState.CityState(anchorX, anchorY, tile.getCity().getPopulation()));
+            }
+        });
+        return cities;
+    }
+
+    private static void applyCityStates(GameMap map, List<GameState.CityState> states) {
+        if (states == null || states.isEmpty()) {
+            return;
+        }
+
+        Map<String, GameState.CityState> byAnchor = new HashMap<>();
+        for (GameState.CityState state : states) {
+            byAnchor.put(state.anchorX() + ":" + state.anchorY(), state);
+        }
+
+        forEachCityRegion(map, (anchorX, anchorY, tile) -> {
+            GameState.CityState saved = byAnchor.get(anchorX + ":" + anchorY);
+            if (saved != null && tile.getCity() instanceof com.group12.miata.logic.city.CityClass city) {
+                city.setPopulation(saved.population());
+            }
+        });
+    }
+
+    /** Visits every contiguous city region once, passing its anchor and a tile of the region. */
+    private static void forEachCityRegion(GameMap map, CityRegionVisitor visitor) {
+        int width = map.getWidth();
+        int height = map.getHeight();
+        boolean[][] visited = new boolean[width][height];
+
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                if (visited[x][y] || map.getTile(x, y).getType() != TileType.CITY) {
+                    continue;
+                }
+
+                int minX = x;
+                int minY = y;
+                Queue<int[]> queue = new ArrayDeque<>();
+                queue.add(new int[] { x, y });
+                visited[x][y] = true;
+
+                while (!queue.isEmpty()) {
+                    int[] pos = queue.poll();
+                    minX = Math.min(minX, pos[0]);
+                    minY = Math.min(minY, pos[1]);
+
+                    enqueueCityNeighbor(map, pos[0] - 1, pos[1], visited, queue);
+                    enqueueCityNeighbor(map, pos[0] + 1, pos[1], visited, queue);
+                    enqueueCityNeighbor(map, pos[0], pos[1] - 1, visited, queue);
+                    enqueueCityNeighbor(map, pos[0], pos[1] + 1, visited, queue);
+                }
+
+                visitor.visit(minX, minY, map.getTile(x, y));
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface CityRegionVisitor {
+        void visit(int anchorX, int anchorY, Tile regionTile);
+    }
+
+    private static void enqueueCityNeighbor(GameMap map, int x, int y, boolean[][] visited, Queue<int[]> queue) {
+        if (!map.isInBounds(x, y) || visited[x][y]) {
+            return;
+        }
+        if (map.getTile(x, y).getType() != TileType.CITY) {
+            return;
+        }
+        visited[x][y] = true;
+        queue.add(new int[] { x, y });
     }
 
     private static List<GameState.IndustryState> collectIndustryStates(GameMap map) {

@@ -144,6 +144,15 @@ public class EconManager implements Econ {
         expensesThisYear = 0;
     }
 
+    /** Restores the yearly P&L counters from a saved game (or zeroes them for old saves). */
+    public void restoreFinances(long incomeThisYear, long expensesThisYear,
+                                long incomeLastYear, long expensesLastYear) {
+        this.incomeThisYear = Math.max(0, incomeThisYear);
+        this.expensesThisYear = Math.max(0, expensesThisYear);
+        this.incomeLastYear = Math.max(0, incomeLastYear);
+        this.expensesLastYear = Math.max(0, expensesLastYear);
+    }
+
     public long getIncomeThisYear() {
         return incomeThisYear;
     }

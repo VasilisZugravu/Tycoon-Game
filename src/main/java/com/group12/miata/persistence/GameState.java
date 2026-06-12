@@ -28,7 +28,9 @@ public record GameState(
         List<GarageState> garages,
         List<VehicleSnapshot> vehicles,
         List<IndustryState> industries,
-        List<CityPlacement> cityPlacements
+        List<CityPlacement> cityPlacements,
+        List<CityState> cities,
+        FinanceState finances
 ) {
     public record MapState(int width, int height, List<TileState> tiles) { }
 
@@ -41,4 +43,10 @@ public record GameState(
     public record GarageState(int x, int y, Direction direction, Integer currentVehicleId, List<Integer> waitingVehicleIds) { }
 
     public record IndustryState(int anchorX, int anchorY, IndustryType type, Map<FreightType, Integer> incoming, Map<FreightType, Integer> outgoing, long nextTick) { }
+
+    /** A city's persistent state, keyed by the top-left tile of its region. */
+    public record CityState(int anchorX, int anchorY, int population) { }
+
+    /** Yearly profit-and-loss counters so the finance panel survives a reload. */
+    public record FinanceState(long incomeThisYear, long expensesThisYear, long incomeLastYear, long expensesLastYear) { }
 }

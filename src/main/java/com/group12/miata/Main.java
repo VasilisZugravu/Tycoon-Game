@@ -35,11 +35,16 @@ public class Main {
         TrafficLightManager trafficLightManager = new TrafficLightManager(map, economy, 500);
         engine.setTrafficLightManager(trafficLightManager);
 
+        java.util.List<com.group12.miata.persistence.CityPlacement> loadedPlacements = null;
         if (loadPath != null) {
             try {
-                SaveService.load(loadPath, engine, map, economy, trafficLightManager);
+                loadedPlacements = SaveService.load(loadPath, engine, map, economy, trafficLightManager);
             } catch (Exception e) {
                 System.err.println("Failed to load save: " + e.getMessage());
+                javax.swing.JOptionPane.showMessageDialog(null,
+                        "Could not load \"" + loadPath.getFileName() + "\":\n" + e.getMessage()
+                                + "\n\nStarting a new game instead.",
+                        "Load failed", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
         }
 
@@ -48,6 +53,10 @@ public class Main {
 
         GameLog.log("Main: showing main window");
         MainWindow window = new MainWindow(engine, map, economy);
+        if (loadedPlacements != null) {
+            // Sync the UI (sprite placements, map cache, speed buttons) with the loaded game.
+            window.applyLoadedCityPlacements(loadedPlacements);
+        }
         window.showWindow();
     }
 }
