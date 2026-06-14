@@ -168,8 +168,6 @@ public class MapPanel extends JPanel {
     private final java.util.Set<Long> coveredCityTiles = new java.util.HashSet<>();
     // Manual placements by the user: key = (x<<32)|y
     private final java.util.Map<Long, com.group12.miata.persistence.CityPlacement> manualCityPlacements = new java.util.HashMap<>();
-    // When true, user intends to force placement of manual sprites (bypass footprint/type/covered checks)
-    private boolean forcePlaceMode = false;
     // Last failure reason for manual placement, if any
     private String lastPlaceFailureReason = null;
     // Preview state for interactive placement
@@ -698,7 +696,7 @@ public class MapPanel extends JPanel {
         int footprint = resolveCitySpriteFootprint(previewSpriteFrame.sourceName());
         int originX = placementOrigin(hoverX, footprint);
         int originY = placementOrigin(hoverY, footprint);
-        boolean canPlace = canPlaceManualCitySprite(originX, originY, footprint) || forcePlaceMode;
+        boolean canPlace = canPlaceManualCitySprite(originX, originY, footprint);
         Color overlay = canPlace ? new Color(50, 200, 60, 80) : new Color(200, 50, 50, 90);
 
         // highlight footprint tiles
@@ -2081,10 +2079,6 @@ public class MapPanel extends JPanel {
         previewSpriteFrame = null;
     }
 
-    public void setForcePlaceMode(boolean v) {
-        this.forcePlaceMode = v;
-    }
-
     public void placeManualCitySprite(int x, int y, String sourceName) {
         placeManualCitySprite(x, y, sourceName, 0);
     }
@@ -2219,10 +2213,6 @@ public class MapPanel extends JPanel {
                 if (!map.isInBounds(tx, ty)) {
                     lastPlaceFailureReason = "Out of bounds at " + tx + "," + ty;
                     return false;
-                }
-                if (forcePlaceMode) {
-                    // In force mode only require in-bounds; allow placement anywhere (useful for manual overrides)
-                    continue;
                 }
                 Tile tile = map.getTile(tx, ty);
                 if (tile.getType() != TileType.CITY || tile.isCityDriveable()) {

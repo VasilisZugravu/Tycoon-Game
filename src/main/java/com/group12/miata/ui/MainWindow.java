@@ -79,7 +79,6 @@ public class MainWindow extends JFrame {
     private JButton roadBtn, busStopBtn, freightBtn, routeBtn, inspectBtn, tlBtn, garageBtn, demolishBtn;
     private JButton citySpriteBtn;
     private JButton eraseCitySpriteBtn;
-    private JToggleButton forcePlaceBtn;
     private MapPanel.ClickMode currentMode = MapPanel.ClickMode.BUILD_ROAD;
     // Modeless chooser dialog and current preview choice
     private JDialog citySpriteDialog = null;
@@ -269,27 +268,7 @@ public class MainWindow extends JFrame {
         tb.add(tlBtn);              tb.add(Box.createVerticalStrut(4));
         tb.add(demolishBtn);        tb.add(Box.createVerticalStrut(4));
         tb.add(citySpriteBtn);      tb.add(Box.createVerticalStrut(4));
-        tb.add(eraseCitySpriteBtn); tb.add(Box.createVerticalStrut(6));
-
-        forcePlaceBtn = new RoundedToggleButton("Force Place", 8);
-        forcePlaceBtn.setIcon(new GlyphIcon(Glyph.WARNING, 15));
-        forcePlaceBtn.setIconTextGap(8);
-        forcePlaceBtn.setBackground(BTN_BASE);
-        forcePlaceBtn.setForeground(TEXT);
-        forcePlaceBtn.setFont(new Font("SansSerif", Font.BOLD, 11));
-        forcePlaceBtn.setBorder(new EmptyBorder(7, 12, 7, 12));
-        forcePlaceBtn.setMaximumSize(new Dimension(220, 28));
-        forcePlaceBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
-        forcePlaceBtn.setToolTipText("Skip placement validation when placing city sprites.");
-        forcePlaceBtn.addActionListener(e -> {
-            boolean on = forcePlaceBtn.isSelected();
-            if (mapPanel != null) mapPanel.setForcePlaceMode(on);
-            forcePlaceBtn.setBackground(on ? ACCENT : BTN_BASE);
-            forcePlaceBtn.setForeground(on ? ACCENT_FG : TEXT);
-            statusLabel.setText(on ? "Force place ON — validation bypassed." : "Force place OFF — normal validation.");
-        });
-        tb.add(forcePlaceBtn);
-        tb.add(Box.createVerticalStrut(14));
+        tb.add(eraseCitySpriteBtn); tb.add(Box.createVerticalStrut(14));
 
         // ── STOPS section ──────────────────────────────────────────
         tb.add(toolHeader(Glyph.BUS_STOP, "STOPS & ROUTES"));
